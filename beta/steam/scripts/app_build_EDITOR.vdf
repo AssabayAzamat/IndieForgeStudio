@@ -1,0 +1,12 @@
+"AppBuild"
+{
+	"AppID" "ВАШ_APP_ID_РЕДАКТОРА"
+	"Desc" "IndieForge Studio 0.9.0-beta.1 (closed beta)"
+	"BuildOutput" "..\output\"
+	"ContentRoot" "..\content\"
+	"SetLive" "beta"
+	"Depots"
+	{
+		"ВАШ_DEPOT_ID" "depot_build_EDITOR.vdf"
+	}
+}

@@ -1,0 +1,22 @@
+ЗАГРУЗКА БЕТЫ В STEAM (Steam Playtest) — пошагово
+==================================================
+Нужно: аккаунт Steamworks (partner.steamgames.com) и оплаченный Steam Direct ($100)
+за приложение «IndieForge Studio». Это отдельное приложение, НЕ App ID 480.
+
+1. Steamworks → Create new app → получите App ID редактора (например 3456780)
+   и Depot ID (обычно App ID + 1).
+2. В steam/scripts/*.vdf замените ВАШ_APP_ID_РЕДАКТОРА и ВАШ_DEPOT_ID.
+3. Steamworks → App Admin → Installation → General:
+     Executable:  IndieForge Studio.exe     OS: Windows     Arch: 64-bit
+4. App Admin → SteamPipe → Branches → создайте ветку «beta» (можно с паролем).
+5. Скачайте Steamworks SDK, запустите из sdk/tools/ContentBuilder/builder:
+     steamcmd.exe +login ВАШ_ЛОГИН +run_app_build "ПОЛНЫЙ_ПУТЬ\steam\scripts\app_build_EDITOR.vdf" +quit
+   (папка steam/content уже содержит готовую сборку 0.9.0-beta.1)
+6. Steamworks → Playtest → включите Steam Playtest для приложения:
+   — «Закрытый» режим: раздаёте ключи / приглашения вручную;
+   — или кнопка «Запросить доступ» на странице игры с ручным одобрением.
+7. Опубликуйте изменения (Publish) — тестеры увидят «IndieForge Studio Playtest»
+   в своей библиотеке Steam. Без SmartScreen, с автообновлениями.
+
+Новая бета-сборка: замените содержимое steam/content, поднимите версию в "Desc",
+повторите шаг 5 — Steam сам обновит программу у всех тестеров.

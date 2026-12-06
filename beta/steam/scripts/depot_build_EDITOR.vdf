@@ -1,0 +1,12 @@
+"DepotBuildConfig"
+{
+	"DepotID" "ВАШ_DEPOT_ID"
+	"ContentRoot" "..\content\"
+	"FileMapping"
+	{
+		"LocalPath" "*"
+		"DepotPath" "."
+		"recursive" "1"
+	}
+	"FileExclusion" "*.pdb"
+}

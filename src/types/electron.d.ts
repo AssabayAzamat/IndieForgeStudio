@@ -1,0 +1,96 @@
+export interface SaveResult {
+  ok: boolean;
+  canceled?: boolean;
+  filePath?: string;
+  error?: string;
+}
+
+export interface OpenResult {
+  ok: boolean;
+  canceled?: boolean;
+  filePath?: string;
+  json?: string;
+  error?: string;
+}
+
+export interface ImagePickResult {
+  ok: boolean;
+  canceled?: boolean;
+  dataUrl?: string;
+  fileName?: string;
+  error?: string;
+}
+
+export interface SteamStatus {
+  platform: string;
+  electronVersion: string;
+  appId: string;
+  steamworksReady: boolean;
+  mode: string;
+  note: string;
+}
+
+export interface SystemSpecs {
+  platform: string;
+  arch: string;
+  hostname: string;
+  cpuModel: string;
+  cpuCores: number;
+  totalRamMb: number;
+  freeRamMb: number;
+  electronVersion: string;
+  dataDir: string;
+  workspaceBytes: number;
+  offlineLocked: boolean;
+}
+
+export interface SteamPackagePayload {
+  slug: string;
+  title: string;
+  gameHtml: string;
+  mainJs: string;
+  preloadJs: string;
+  packageJson: string;
+  steamAppId: string;
+  customLogoDataUrl?: string;
+  /** 256×256 PNG used for the exe / window icon. */
+  iconPngDataUrl?: string;
+  author?: string;
+  version?: string;
+  appBuildVdf: string;
+  depotBuildVdf: string;
+  readmeTxt: string;
+  suggestedFileName: string;
+}
+
+export interface SteamExportResult extends SaveResult {
+  bytesWritten?: number;
+  includesRuntime?: boolean;
+}
+
+export interface IndieForgeAPI {
+  isElectron: boolean;
+  saveProject: (payload: { json: string; suggestedName?: string; currentPath?: string | null }) => Promise<SaveResult>;
+  openProject: () => Promise<OpenResult>;
+  exportHtmlGame: (payload: { html: string; suggestedName?: string }) => Promise<SaveResult>;
+  exportZipPackage: (payload: { bytes: Uint8Array; suggestedName?: string }) => Promise<SaveResult>;
+  exportSteamPackage: (payload: SteamPackagePayload) => Promise<SteamExportResult>;
+  exportLocalLauncher: (payload: SteamPackagePayload) => Promise<SteamExportResult>;
+  pickImage: () => Promise<ImagePickResult>;
+  pickAudio: () => Promise<ImagePickResult>;
+  getSteamStatus: () => Promise<SteamStatus>;
+  loadWorkspaceAutosave: () => Promise<OpenResult>;
+  saveWorkspaceAutosave: (json: string) => Promise<SaveResult & { bytes?: number }>;
+  openWorkspaceFolder: () => Promise<SaveResult>;
+  getSystemSpecs: () => Promise<SystemSpecs>;
+  logError?: (kind: string, message: string) => void;
+  openLogsFolder?: () => Promise<SaveResult>;
+  saveBugReport?: (payload: { text: string; projectJson?: string; suggestedName?: string }) => Promise<SaveResult & { projectPath?: string }>;
+  saveAutosaveSync?: (json: string) => boolean;
+}
+
+declare global {
+  interface Window {
+    indieForgeAPI?: IndieForgeAPI;
+  }
+}

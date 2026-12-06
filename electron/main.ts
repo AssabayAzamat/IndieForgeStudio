@@ -1,0 +1,439 @@
+import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron';
+import * as fs from 'node:fs/promises';
+import * as fsSync from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import {
+  exportLocalLauncherToDir,
+  exportSteamZipWithRuntime,
+  type SteamExportPayload,
+} from './steamPackageBuilder';
+
+let mainWindow: BrowserWindow | null = null;
+
+// Enforce strict local/on-premise execution & low-RAM tuning (2 GB min / 4 GB rec)
+app.commandLine.appendSwitch('disable-background-networking');
+app.commandLine.appendSwitch('disable-component-update');
+app.commandLine.appendSwitch('disable-http-cache');
+app.commandLine.appendSwitch('js-flags', '--max-old-space-size=512');
+
+// ── Diagnostics (closed beta): error log + bug reports ──
+function getLogDir(): string {
+  return path.join(app.getPath('userData'), 'logs');
+}
+function appendLog(kind: string, message: string): void {
+  try {
+    const dir = getLogDir();
+    fsSync.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, 'indieforge.log');
+    try {
+      if (fsSync.statSync(file).size > 1024 * 1024) fsSync.renameSync(file, path.join(dir, 'indieforge.old.log'));
+    } catch {
+      /* no log yet */
+    }
+    fsSync.appendFileSync(file, `[${new Date().toISOString()}] [${kind}] ${message}\n`, 'utf-8');
+  } catch {
+    /* logging must never crash the app */
+  }
+}
+function readLogTail(maxLines = 300): string {
+  try {
+    const txt = fsSync.readFileSync(path.join(getLogDir(), 'indieforge.log'), 'utf-8');
+    return txt.split('\n').slice(-maxLines).join('\n');
+  } catch {
+    return '(log is empty)';
+  }
+}
+process.on('uncaughtException', (err) => appendLog('main-crash', err?.stack || String(err)));
+process.on('unhandledRejection', (err) => appendLog('main-rejection', err instanceof Error ? err.stack || err.message : String(err)));
+
+function getWorkspaceDir(): string {
+  return path.join(app.getPath('userData'), 'onpremise-workspace');
+}
+
+function getWorkspaceAutosavePath(): string {
+  return path.join(getWorkspaceDir(), 'current-project.indieforge.json');
+}
+
+async function fileExists(target: string): Promise<boolean> {
+  try {
+    await fs.access(target);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function createWindow(): Promise<void> {
+  const iconCandidate = path.join(__dirname, '../build/icon.png');
+  const hasIcon = await fileExists(iconCandidate);
+  mainWindow = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    minWidth: 1120,
+    minHeight: 700,
+    backgroundColor: '#0b0e14',
+    title: 'IndieForge Studio (On-Premise)',
+    icon: hasIcon ? iconCandidate : undefined,
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  const builtHtml = path.join(__dirname, '../dist/index.html');
+  const explicitDevUrl = process.env.VITE_DEV_SERVER_URL;
+
+  if (!app.isPackaged && explicitDevUrl) {
+    await mainWindow.loadURL(explicitDevUrl).catch(() => mainWindow?.loadFile(builtHtml));
+  } else if (await fileExists(builtHtml)) {
+    // Load directly from local disk without requiring any local HTTP server
+    await mainWindow.loadFile(builtHtml);
+  } else {
+    await mainWindow.loadURL('http://localhost:5173').catch(() => mainWindow?.loadFile(builtHtml));
+  }
+
+  mainWindow.webContents.on('console-message', (_e, level, message, line, sourceId) => {
+    if (level >= 3) appendLog('renderer-console', `${message} (${path.basename(sourceId || '')}:${line})`);
+  });
+  mainWindow.webContents.on('render-process-gone', (_e, details) => {
+    appendLog('renderer-gone', JSON.stringify(details));
+    if (details.reason === 'clean-exit') return;
+    const win = mainWindow;
+    if (!win) return;
+    const choice = dialog.showMessageBoxSync(win, {
+      type: 'error',
+      title: 'IndieForge Studio',
+      message: 'Редактор неожиданно остановился. / The editor stopped unexpectedly.',
+      detail: 'Проект автосохранён. Перезапустить окно? / Your project was autosaved. Reload the window?',
+      buttons: ['Перезапустить / Reload', 'Закрыть / Close'],
+    });
+    if (choice === 0) win.reload();
+    else win.close();
+  });
+  mainWindow.webContents.on('unresponsive', () => appendLog('renderer-unresponsive', 'window not responding'));
+
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+}
+
+app.on('child-process-gone', (_e, details) => appendLog('child-gone', JSON.stringify(details)));
+appendLog('start', `IndieForge Studio ${app.getVersion()} • ${process.platform} ${os.release()} • Electron ${process.versions.electron}`);
+
+ipcMain.on('diag:log', (_e, payload: { kind?: string; message?: string }) => {
+  appendLog(String(payload?.kind || 'renderer'), String(payload?.message || '').slice(0, 8000));
+});
+ipcMain.handle('diag:open-logs', async () => {
+  const dir = getLogDir();
+  await fs.mkdir(dir, { recursive: true });
+  await shell.openPath(dir);
+  return { ok: true, filePath: dir };
+});
+ipcMain.handle('diag:save-report', async (_e, payload: { text: string; projectJson?: string; suggestedName?: string }) => {
+  const result = await dialog.showSaveDialog({
+    title: 'Сохранить отчёт об ошибке / Save bug report',
+    defaultPath: path.join(app.getPath('desktop'), `${payload.suggestedName || 'indieforge-bug-report'}.txt`),
+    filters: [{ name: 'Text', extensions: ['txt'] }],
+  });
+  if (result.canceled || !result.filePath) return { ok: false };
+  const specs = `App: IndieForge Studio ${app.getVersion()}\nOS: ${process.platform} ${os.release()} (${os.arch()})\nCPU: ${os.cpus()[0]?.model || '?'} x${os.cpus().length}\nRAM: ${Math.round(os.totalmem() / 1048576)} MB\nElectron: ${process.versions.electron}\n`;
+  const body = `${payload.text}\n\n===== SYSTEM =====\n${specs}\n===== LOG (last lines) =====\n${readLogTail()}\n`;
+  await fs.writeFile(result.filePath, body, 'utf-8');
+  let projectPath: string | undefined;
+  if (payload.projectJson) {
+    projectPath = result.filePath.replace(/\.txt$/i, '') + '.indieforge.json';
+    await fs.writeFile(projectPath, payload.projectJson, 'utf-8');
+  }
+  appendLog('bug-report', `saved ${result.filePath}`);
+  return { ok: true, filePath: result.filePath, projectPath };
+});
+// Synchronous final autosave when the window closes (async IPC may not finish in time).
+ipcMain.on('workspace:save-autosave-sync', (e, json: string) => {
+  try {
+    fsSync.mkdirSync(getWorkspaceDir(), { recursive: true });
+    fsSync.writeFileSync(getWorkspaceAutosavePath(), String(json || ''), 'utf-8');
+    e.returnValue = true;
+  } catch {
+    e.returnValue = false;
+  }
+});
+
+ipcMain.handle('project:save-file', async (_event, payload: { json: string; suggestedName?: string; currentPath?: string | null }) => {
+  try {
+    let targetPath = payload.currentPath || null;
+    if (!targetPath) {
+      const result = await dialog.showSaveDialog({
+        title: 'Save IndieForge Project',
+        defaultPath: `${payload.suggestedName || 'my-indie-game'}.indieforge.json`,
+        filters: [{ name: 'IndieForge Project', extensions: ['indieforge.json', 'json'] }],
+      });
+      if (result.canceled || !result.filePath) {
+        return { ok: false, canceled: true };
+      }
+      targetPath = result.filePath;
+    }
+
+    await fs.writeFile(targetPath, payload.json, 'utf-8');
+    return { ok: true, filePath: targetPath };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Failed to save project' };
+  }
+});
+
+ipcMain.handle('project:open-file', async () => {
+  try {
+    const result = await dialog.showOpenDialog({
+      title: 'Open IndieForge Project',
+      properties: ['openFile'],
+      filters: [{ name: 'IndieForge Project', extensions: ['json'] }],
+    });
+    if (result.canceled || result.filePaths.length === 0) {
+      return { ok: false, canceled: true };
+    }
+    const filePath = result.filePaths[0];
+    const json = await fs.readFile(filePath, 'utf-8');
+    return { ok: true, filePath, json };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Failed to open project' };
+  }
+});
+
+ipcMain.handle('project:export-html', async (_event, payload: { html: string; suggestedName?: string }) => {
+  try {
+    const result = await dialog.showSaveDialog({
+      title: 'Export Playable HTML5 Game',
+      defaultPath: `${payload.suggestedName || 'indie-game'}-playable.html`,
+      filters: [{ name: 'HTML5 Playable Game', extensions: ['html'] }],
+    });
+    if (result.canceled || !result.filePath) {
+      return { ok: false, canceled: true };
+    }
+    await fs.writeFile(result.filePath, payload.html, 'utf-8');
+    return { ok: true, filePath: result.filePath };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Failed to export game' };
+  }
+});
+
+ipcMain.handle('project:export-zip', async (_event, payload: { bytes: Uint8Array; suggestedName?: string }) => {
+  try {
+    const result = await dialog.showSaveDialog({
+      title: 'Export Steam-Ready Package (.zip)',
+      defaultPath: `${payload.suggestedName || 'steam-game'}-steam-build.zip`,
+      filters: [{ name: 'Steam Depot ZIP Package', extensions: ['zip'] }],
+    });
+    if (result.canceled || !result.filePath) {
+      return { ok: false, canceled: true };
+    }
+    await fs.writeFile(result.filePath, Buffer.from(payload.bytes));
+    return { ok: true, filePath: result.filePath };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Failed to export Steam archive' };
+  }
+});
+
+ipcMain.handle('project:export-steam-package', async (_event, payload: SteamExportPayload) => {
+  try {
+    const result = await dialog.showSaveDialog({
+      title: 'Export Steam-Ready Playable Release (.zip)',
+      defaultPath: payload.suggestedFileName || `${payload.slug || 'steam-game'}-steam.zip`,
+      filters: [{ name: 'Steam Depot ZIP Package', extensions: ['zip'] }],
+    });
+    if (result.canceled || !result.filePath) {
+      return { ok: false, canceled: true };
+    }
+    const buildRes = await exportSteamZipWithRuntime(result.filePath, payload);
+    if (!buildRes.ok) {
+      return { ok: false, error: buildRes.error || 'Failed to package Steam release' };
+    }
+    return {
+      ok: true,
+      filePath: result.filePath,
+      bytesWritten: buildRes.bytesWritten,
+      includesRuntime: buildRes.includesRuntime,
+    };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Failed to build Steam release' };
+  }
+});
+
+ipcMain.handle('project:export-local-launcher', async (_event, payload: SteamExportPayload) => {
+  try {
+    const result = await dialog.showOpenDialog({
+      title: 'Choose Folder for Playable Game Launcher',
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    if (result.canceled || result.filePaths.length === 0) {
+      return { ok: false, canceled: true };
+    }
+    const buildRes = await exportLocalLauncherToDir(result.filePaths[0], payload);
+    if (!buildRes.ok) {
+      return { ok: false, error: buildRes.error || 'Failed to create local game launcher' };
+    }
+    await shell.openPath(buildRes.gameDir).catch(() => {});
+    return {
+      ok: true,
+      filePath: buildRes.gameDir,
+      includesRuntime: buildRes.includesRuntime,
+    };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Failed to export local game' };
+  }
+});
+
+ipcMain.handle('asset:pick-image', async () => {
+  try {
+    const result = await dialog.showOpenDialog({
+      title: 'Import Character or Background Image',
+      properties: ['openFile'],
+      filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'] }],
+    });
+    if (result.canceled || result.filePaths.length === 0) {
+      return { ok: false, canceled: true };
+    }
+    const filePath = result.filePaths[0];
+    const ext = path.extname(filePath).toLowerCase().replace('.', '') || 'png';
+    const mime = ext === 'svg' ? 'image/svg+xml' : ext === 'jpg' ? 'image/jpeg' : `image/${ext}`;
+    const buffer = await fs.readFile(filePath);
+    const dataUrl = `data:${mime};base64,${buffer.toString('base64')}`;
+    return { ok: true, dataUrl, fileName: path.basename(filePath) };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Failed to read image' };
+  }
+});
+
+ipcMain.handle('asset:pick-audio', async () => {
+  try {
+    const result = await dialog.showOpenDialog({
+      title: 'Import Background Music Track',
+      properties: ['openFile'],
+      filters: [{ name: 'Audio', extensions: ['mp3', 'wav', 'ogg', 'm4a'] }],
+    });
+    if (result.canceled || result.filePaths.length === 0) {
+      return { ok: false, canceled: true };
+    }
+    const filePath = result.filePaths[0];
+    const ext = path.extname(filePath).toLowerCase().replace('.', '') || 'mp3';
+    const mime =
+      ext === 'mp3' ? 'audio/mpeg' : ext === 'm4a' ? 'audio/mp4' : `audio/${ext}`;
+    const buffer = await fs.readFile(filePath);
+    const dataUrl = `data:${mime};base64,${buffer.toString('base64')}`;
+    return { ok: true, dataUrl, fileName: path.basename(filePath) };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Failed to read audio file' };
+  }
+});
+
+ipcMain.handle('workspace:load-autosave', async () => {
+  try {
+    const filePath = getWorkspaceAutosavePath();
+    const json = await fs.readFile(filePath, 'utf-8');
+    return { ok: true, filePath, json };
+  } catch {
+    return { ok: false };
+  }
+});
+
+ipcMain.handle('workspace:save-autosave', async (_event, payload: { json: string }) => {
+  try {
+    const dir = getWorkspaceDir();
+    await fs.mkdir(dir, { recursive: true });
+    const filePath = getWorkspaceAutosavePath();
+    await fs.writeFile(filePath, payload.json, 'utf-8');
+    return { ok: true, filePath, bytes: Buffer.byteLength(payload.json, 'utf-8') };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Failed to autosave' };
+  }
+});
+
+ipcMain.handle('workspace:open-folder', async () => {
+  try {
+    const dir = getWorkspaceDir();
+    await fs.mkdir(dir, { recursive: true });
+    await shell.openPath(dir);
+    return { ok: true, filePath: dir };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Failed to open folder' };
+  }
+});
+
+ipcMain.handle('system:get-specs', async () => {
+  const cpus = os.cpus();
+  const totalRamMb = Math.round(os.totalmem() / (1024 * 1024));
+  const freeRamMb = Math.round(os.freemem() / (1024 * 1024));
+  let workspaceBytes = 0;
+  try {
+    const stat = await fs.stat(getWorkspaceAutosavePath());
+    workspaceBytes = stat.size;
+  } catch {
+    // Not created yet
+  }
+  return {
+    platform: process.platform,
+    arch: os.arch(),
+    hostname: os.hostname(),
+    cpuModel: cpus[0]?.model?.trim() || 'Local CPU',
+    cpuCores: cpus.length || 4,
+    totalRamMb,
+    freeRamMb,
+    electronVersion: process.versions.electron,
+    dataDir: getWorkspaceDir(),
+    workspaceBytes,
+    offlineLocked: true,
+  };
+});
+
+ipcMain.handle('steam:get-status', async () => {
+  const appIdPath = path.join(app.getAppPath(), 'steam_appid.txt');
+  let appId = '480';
+  try {
+    appId = (await fs.readFile(appIdPath, 'utf-8')).trim() || '480';
+  } catch {
+    // Fallback
+  }
+
+  return {
+    platform: process.platform,
+    electronVersion: process.versions.electron,
+    appId,
+    steamworksReady: false,
+    mode: 'on-premise-offline',
+    note: '100% On-Premise local runtime: zero remote servers, stores projects directly on your local disk.',
+  };
+});
+
+app.whenReady().then(() => {
+  // Block any unexpected external HTTP/WS network requests outside local dev HMR
+  const allowDevOrigin = process.env.VITE_DEV_SERVER_URL || '';
+  session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
+    const u = details.url;
+    if (
+      u.startsWith('file://') ||
+      u.startsWith('data:') ||
+      u.startsWith('blob:') ||
+      u.startsWith('devtools://') ||
+      (allowDevOrigin && u.startsWith(allowDevOrigin))
+    ) {
+      callback({ cancel: false });
+      return;
+    }
+    callback({ cancel: true });
+  });
+
+  createWindow();
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow();
+    }
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
+});

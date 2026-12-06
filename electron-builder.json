@@ -1,0 +1,51 @@
+{
+  "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
+  "appId": "com.indieforge.studio",
+  "productName": "IndieForge Studio",
+  "asar": false,
+  "directories": {
+    "output": "release"
+  },
+  "files": [
+    "dist/**/*",
+    "dist-electron/**/*",
+    "build/**/*"
+  ],
+  "win": {
+    "icon": "build/icon.ico",
+    "target": [
+      "nsis",
+      "dir"
+    ],
+    "artifactName": "IndieForge-Studio-${version}-Setup.${ext}"
+  },
+  "linux": {
+    "icon": "build/icon.png",
+    "target": [
+      "AppImage",
+      "tar.gz"
+    ]
+  },
+  "mac": {
+    "icon": "build/icon.png",
+    "target": [
+      "dmg",
+      "dir"
+    ]
+  },
+  "extraFiles": [
+    {
+      "from": "beta/BETA.txt",
+      "to": "BETA.txt"
+    }
+  ],
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "perMachine": false,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "IndieForge Studio"
+  },
+  "afterPack": "scripts/brand-exe.cjs"
+}
