@@ -282,6 +282,32 @@ ${depots.map((d) => `\t\t"${d.depotId}" "depot_build_${d.depotId}.vdf"`).join('\
     });
   }
   files.push({ path: 'steambuild/steam_appid.txt', content: `${appId}\n` });
+  // one-click upload with Valve's steamcmd (asks for the Steam Guard code the first time)
+  files.push({
+    path: 'upload_to_steam.bat',
+    content: [
+      '@echo off',
+      'rem Upload all depots with steamcmd (https://developer.valvesoftware.com/wiki/SteamCMD).',
+      'rem Put steamcmd.exe next to this file or on PATH. Builds stay unpublished until you set them live in Steamworks.',
+      'set /p STEAM_USER=Steam account (builder): ',
+      `steamcmd +login %STEAM_USER% +run_app_build "%~dp0steambuild\\app_build_${appId}.vdf" +quit`,
+      'pause',
+      '',
+    ].join('\r\n'),
+  });
+  files.push({
+    path: 'upload_to_steam.sh',
+    content: [
+      '#!/bin/sh',
+      '# Upload all depots with steamcmd (https://developer.valvesoftware.com/wiki/SteamCMD).',
+      '# Builds stay unpublished until you set them live in Steamworks.',
+      'cd "$(dirname "$0")"',
+      "printf 'Steam account (builder): '",
+      'read STEAM_USER',
+      `steamcmd +login "$STEAM_USER" +run_app_build "$(pwd)/steambuild/app_build_${appId}.vdf" +quit`,
+      '',
+    ].join('\n'),
+  });
   files.push({
     path: 'README_STEAM_UPLOAD.txt',
     content: `${title} — Steam package for ${depots.length} platform(s)
@@ -294,13 +320,15 @@ STEAMWORKS SETTINGS
      (Windows / macOS / Linux + SteamOS). For macOS Intel + Apple Silicon use two depots and the "Architecture" field.
   2. Installation → General → Launch Options, one per OS:
 ${depots.map((d) => `       ${STEAM_OS[d.target].label.padEnd(26)} executable: ${STEAM_OS[d.target].launch(slug)}`).join('\n')}
-  3. Upload: steamcmd +login <account> +run_app_build "<path>/steambuild/app_build_${appId}.vdf" +quit
+  3. Upload: run upload_to_steam.bat (Windows) or upload_to_steam.sh (macOS / Linux); both call Valve's steamcmd:
+     steamcmd +login <account> +run_app_build "<path>/steambuild/app_build_${appId}.vdf" +quit
      (or Steamworks → SteamPipe → Builds → Web upload, one zip per depot).
+  4. Steamworks → SteamPipe → Builds: set the new build live on a branch (default = what players get).
 
 macOS NOTE
   The macOS build is not signed with an Apple Developer ID. Steam installs it without the "downloaded from the
-  internet" flag, so it starts normally. Players who download the .app directly (not through Steam) must
-  right-click → Open the first time.
+  internet" flag, so it starts normally. If you also share the .app outside Steam, macOS may call it "damaged";
+  players then run once in Terminal:  xattr -cr "/path/to/Game.app"   (or sign it with an Apple Developer ID).
 
 steambuild/steam_appid.txt is for local testing only — never upload it.
 `,
@@ -322,7 +350,7 @@ export async function buildSteamMultiOs(
       await writeGameForTarget(writer, `content/${STEAM_OS[d.target].dir}`, d.target, payload, runtime, onProgress);
     }
     for (const f of steamMultiOsFiles(appId, payload.title, payload.version || '1.0.0', payload.slug, depots)) {
-      await writer.addBuffer(f.path, Buffer.from(f.content, 'utf8'));
+      await writer.addBuffer(f.path, Buffer.from(f.content, 'utf8'), f.path.endsWith('.sh'));
     }
     return await writer.finalize();
   } catch (e) {

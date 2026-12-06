@@ -13,6 +13,7 @@ import { buildAndroidPackage } from './android/packager';
 import { newKeyFile, readKeyFile, testKey, unlockKey } from './android/keystore';
 import { initUpdater } from './updater';
 import { buildIosProject } from './ios/packager';
+import { explainPlayError, parseServiceAccount, uploadToGooglePlay } from './publish/googlePlay';
 import { GAME_TARGETS, buildGameZips, buildSteamMultiOs, hostTarget, type GameTarget, type SteamDepot } from './crossBuild';
 
 let mainWindow: BrowserWindow | null = null;
@@ -326,9 +327,27 @@ interface AndroidBuildRequest {
   keyPath?: string;
   password?: string;
   installPage?: string;
+  /** upload the AAB to Google Play instead of saving it */
+  upload?: { serviceAccountPath: string; track: 'internal' | 'alpha' | 'beta' | 'production'; status: 'draft' | 'completed'; releaseNotes?: string; language?: string };
 }
 
-ipcMain.handle('android:build', async (_e, p: AndroidBuildRequest) => {
+ipcMain.handle('publish:pick-service-account', async () => {
+  const res = await dialog.showOpenDialog({ title: 'Google Play service account key (JSON)', properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
+  if (res.canceled || !res.filePaths[0]) return { ok: false, canceled: true };
+  return serviceAccountInfo(res.filePaths[0]);
+});
+ipcMain.handle('publish:service-account-info', (_e, p: string) => serviceAccountInfo(p));
+
+async function serviceAccountInfo(p: string) {
+  try {
+    const sa = parseServiceAccount(await fs.readFile(p, 'utf8'));
+    return { ok: true, path: p, email: sa.client_email };
+  } catch (e) {
+    return { ok: false, error: explainPlayError(e instanceof Error ? e.message : String(e)) };
+  }
+}
+
+ipcMain.handle('android:build', async (event, p: AndroidBuildRequest) => {
   try {
     const template = await fs.readFile(shellFile(p.kind === 'aab' ? 'android-shell.aab' : 'android-shell.apk'));
     let key;
@@ -346,6 +365,22 @@ ipcMain.handle('android:build', async (_e, p: AndroidBuildRequest) => {
       kind: p.kind, template, html: p.html, title: p.title, packageId: p.packageId,
       versionCode: p.versionCode, versionName: p.versionName, orientation: p.orientation, icons, key,
     });
+    if (p.upload && p.kind === 'aab') {
+      const sa = parseServiceAccount(await fs.readFile(p.upload.serviceAccountPath, 'utf8'));
+      try {
+        const r = await uploadToGooglePlay({
+          serviceAccount: sa, packageName: p.packageId, aab: bytes, track: p.upload.track, status: p.upload.status,
+          releaseName: `${p.versionName} (${p.versionCode})`,
+          releaseNotes: p.upload.releaseNotes ? [{ language: p.upload.language || 'en-US', text: p.upload.releaseNotes.slice(0, 500) }] : undefined,
+          apiBase: process.env.INDIEFORGE_PLAY_API, uploadBase: process.env.INDIEFORGE_PLAY_UPLOAD,
+          onStep: (step, info) => event.sender.send('publish:progress', { step, info }),
+        });
+        return { ok: true, uploaded: { versionCode: r.versionCode, track: p.upload.track }, bytes: bytes.length };
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        return { ok: false, error: 'PLAY:' + explainPlayError(message), detail: message };
+      }
+    }
     if (p.test) {
       const apkName = `${p.slug}.apk`;
       const res = await startPhonePreview([

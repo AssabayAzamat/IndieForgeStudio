@@ -116,7 +116,11 @@ export interface IndieForgeAPI {
   androidBuild?: (payload: {
     kind: 'apk' | 'aab'; html: string; title: string; slug: string; packageId: string; versionCode: number; versionName: string;
     orientation: 'landscape' | 'any'; icons: Record<string, Uint8Array>; test?: boolean; keyPath?: string; password?: string; installPage?: string;
-  }) => Promise<{ ok: boolean; canceled?: boolean; error?: string; filePath?: string; bytes?: number; urls?: string[] }>;
+    upload?: { serviceAccountPath: string; track: 'internal' | 'alpha' | 'beta' | 'production'; status: 'draft' | 'completed'; releaseNotes?: string; language?: string };
+  }) => Promise<{ ok: boolean; canceled?: boolean; error?: string; detail?: string; filePath?: string; bytes?: number; urls?: string[]; uploaded?: { versionCode: number; track: string } }>;
+  pickServiceAccount?: () => Promise<{ ok: boolean; canceled?: boolean; path?: string; email?: string; error?: string }>;
+  serviceAccountInfo?: (path: string) => Promise<{ ok: boolean; path?: string; email?: string; error?: string }>;
+  onPublishProgress?: (cb: (e: { step: string; info?: string }) => void) => () => void;
   exportSteamPackage: (payload: SteamPackagePayload) => Promise<SteamExportResult>;
   exportLocalLauncher: (payload: SteamPackagePayload) => Promise<SteamExportResult>;
   pickImage: () => Promise<ImagePickResult>;

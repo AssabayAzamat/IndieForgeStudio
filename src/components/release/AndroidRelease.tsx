@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Download, KeyRound, Smartphone } from 'lucide-react';
+import { CloudUpload, Download, KeyRound, Smartphone } from 'lucide-react';
 import qrcode from 'qrcode-generator';
 import type { GameProject } from '../../types/game';
 import type { TranslationStrings } from '../../i18n/translations';
@@ -50,6 +50,11 @@ export const AndroidRelease: React.FC<Props> = ({ project, t, buildVersion, comp
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState({ name: '', org: '', pass: '', pass2: '' });
+  const listing = project.storeListing || {};
+  const [sa, setSa] = useState<{ path: string; email?: string } | null>(listing.googlePlayServiceAccountPath ? { path: listing.googlePlayServiceAccountPath } : null);
+  const [track, setTrack] = useState<'internal' | 'alpha' | 'beta' | 'production'>(listing.googlePlayTrack || 'internal');
+  const [publishNow, setPublishNow] = useState(false);
+  const [notes, setNotes] = useState('');
   const issue = packageIdIssue(packageId, tl);
   const orientation = (project.uiSettings?.mobileOrientation || 'landscape') === 'any' ? 'any' : 'landscape';
   const ru = (project.gameLanguage || 'ru') === 'ru';
@@ -64,6 +69,21 @@ export const AndroidRelease: React.FC<Props> = ({ project, t, buildVersion, comp
   }, [project.androidKeyPath, api]);
 
   const save = (patch: Partial<GameProject>) => onProjectChange?.((p) => ({ ...p, ...patch }));
+  const saveListing = (patch: Partial<NonNullable<GameProject['storeListing']>>) => onProjectChange?.((p) => ({ ...p, storeListing: { ...(p.storeListing || {}), ...patch } }));
+
+  useEffect(() => {
+    if (sa && !sa.email && api?.serviceAccountInfo) api.serviceAccountInfo(sa.path).then((r) => setSa(r.ok ? { path: r.path!, email: r.email } : null));
+  }, [sa, api]);
+  useEffect(() => api?.onPublishProgress?.((e) => {
+    const steps: Record<string, string> = {
+      token: tl('Вход в Google…', 'Signing in to Google…'),
+      edit: tl('Открываю правку в Play Console…', 'Opening an edit in Play Console…'),
+      upload: tl('Загружаю AAB…', 'Uploading the AAB…'),
+      track: tl('Создаю выпуск на треке…', 'Creating the release on the track…'),
+      commit: tl('Сохраняю…', 'Saving…'),
+    };
+    onStatus(`${steps[e.step] || e.step}${e.info ? ' ' + e.info : ''}`);
+  }), [api]);
 
   if (!api?.androidBuild) {
     return <p className="text-[11px] text-slate-500">{tl('Сборка для Android работает в установленном редакторе.', 'Android builds work in the installed editor.')}</p>;
@@ -72,9 +92,15 @@ export const AndroidRelease: React.FC<Props> = ({ project, t, buildVersion, comp
   const errorText = (e?: string) =>
     e === 'WRONG_PASSWORD' ? tl('Неверный пароль ключа', 'Wrong key password')
       : e === 'NO_KEY' ? tl('Сначала создайте или выберите ключ подписи', 'Create or choose a signing key first')
+        : e === 'PLAY:NO_PERMISSION' ? tl('Google Play: у сервисного аккаунта нет доступа. Play Console → Пользователи и разрешения → пригласите его почту с правом «Выпуск».', 'Google Play: the service account has no access. Play Console → Users and permissions → invite its e-mail with release rights.')
+        : e === 'PLAY:NO_APP' ? tl('Google Play: приложение с таким ID не найдено. Создайте его в Play Console и первый раз загрузите AAB вручную.', 'Google Play: no app with this id. Create it in Play Console and upload the first AAB by hand.')
+        : e === 'PLAY:VERSION_USED' ? tl('Google Play: этот versionCode уже загружен. Увеличьте его и повторите.', 'Google Play: this versionCode was already uploaded. Increase it and retry.')
+        : e === 'PLAY:DRAFT_ONLY' ? tl('Google Play: приложение ещё не опубликовано — можно загружать только черновик. Снимите галочку «Сразу выпустить».', 'Google Play: the app is not published yet — only drafts are allowed. Untick "Release right away".')
+        : e === 'PLAY:BAD_KEY' ? tl('Google Play: ключ сервисного аккаунта не принят (отозван или неверный файл).', 'Google Play: the service account key was rejected (revoked or wrong file).')
+        : e === 'PLAY:NOT_SERVICE_ACCOUNT' || e === 'NOT_SERVICE_ACCOUNT' ? tl('Это не ключ сервисного аккаунта Google (JSON).', 'This is not a Google service account key (JSON).')
         : e || tl('Не удалось собрать', 'Build failed');
 
-  const build = async (kind: 'apk' | 'aab', test: boolean) => {
+  const build = async (kind: 'apk' | 'aab', test: boolean, upload = false) => {
     if (busy || issue) return;
     if (!test && !key) { onStatus(errorText('NO_KEY')); return; }
     setBusy(true);
@@ -86,8 +112,16 @@ export const AndroidRelease: React.FC<Props> = ({ project, t, buildVersion, comp
         kind, html, title: (project.title || 'Game').trim(), slug: slugify(project.title || 'game'), packageId,
         versionCode, versionName: buildVersion || '1.0', orientation, icons, test,
         keyPath: key?.path, password, installPage: installPage(project.title || 'Game', ru),
+        upload: upload && sa ? { serviceAccountPath: sa.path, track, status: publishNow ? 'completed' : 'draft', releaseNotes: notes.trim() || undefined, language: ru ? 'ru-RU' : 'en-US' } : undefined,
       });
-      if (!res.ok) { onStatus(res.canceled ? null : errorText(res.error)); return; }
+      if (!res.ok) { onStatus(res.canceled ? null : `${errorText(res.error)}${res.detail ? ` (${res.detail.slice(0, 160)})` : ''}`); return; }
+      if (res.uploaded) {
+        onStatus(tl('Загружено в Google Play: трек «{0}», versionCode {1}. Проверьте выпуск в Play Console.', 'Uploaded to Google Play: track "{0}", versionCode {1}. Check the release in Play Console.').replace('{0}', res.uploaded.track).replace('{1}', String(res.uploaded.versionCode)));
+        const next = versionCode + 1;
+        setVersionCode(next);
+        save({ androidVersionCode: next, androidPackageId: packageId });
+        return;
+      }
       const mb = res.bytes ? ` (${(res.bytes / 1048576).toFixed(1)} MB)` : '';
       if (test && res.urls?.length) {
         const qr = qrcode(0, 'M');
@@ -239,6 +273,36 @@ export const AndroidRelease: React.FC<Props> = ({ project, t, buildVersion, comp
         >
           <Download className="h-3.5 w-3.5" /> {tl('AAB для Google Play', 'AAB for Google Play')}
         </button>
+      </div>
+      <div className="rounded-lg border border-[#242d3d] bg-[#0b0f17] p-2 space-y-1.5" data-play-upload>
+        <div className="text-[11px] font-semibold text-slate-200">{tl('Загрузить в Google Play одной кнопкой', 'Upload to Google Play in one click')}</div>
+        <div className="flex items-center gap-2 text-[11px]">
+          <button data-play-pick onClick={async () => { const r = await api.pickServiceAccount?.(); if (r?.ok) { setSa({ path: r.path!, email: r.email }); saveListing({ googlePlayServiceAccountPath: r.path }); } else if (r && !r.canceled) onStatus(errorText(r.error)); }}
+            className="rounded-lg border border-[#242d3d] px-2 py-1 text-slate-200 hover:bg-[#1f2738] cursor-pointer">
+            {sa ? tl('Другой ключ…', 'Another key…') : tl('Ключ сервисного аккаунта (.json)…', 'Service account key (.json)…')}
+          </button>
+          {sa && <span className="truncate text-slate-400" title={sa.path} data-play-account>{sa.email || sa.path.split(/[\\/]/).pop()}</span>}
+        </div>
+        <div className="flex items-center gap-2 text-[11px] text-slate-400">
+          <span>{tl('Трек', 'Track')}</span>
+          <select data-play-track value={track} onChange={(e) => { const v = e.target.value as typeof track; setTrack(v); saveListing({ googlePlayTrack: v }); }} className="rounded border border-[#242d3d] bg-[#131823] px-1.5 py-0.5 text-slate-200">
+            <option value="internal">{tl('Внутреннее тестирование', 'Internal testing')}</option>
+            <option value="alpha">{tl('Закрытое (alpha)', 'Closed (alpha)')}</option>
+            <option value="beta">{tl('Открытое (beta)', 'Open (beta)')}</option>
+            <option value="production">{tl('Рабочая версия', 'Production')}</option>
+          </select>
+          <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={publishNow} onChange={(e) => setPublishNow(e.target.checked)} />{tl('Сразу выпустить', 'Release right away')}</label>
+        </div>
+        <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={500} placeholder={tl('Что нового (необязательно, до 500 символов)', "What's new (optional, up to 500 characters)")}
+          className="w-full rounded border border-[#242d3d] bg-[#131823] px-2 py-1 text-[11px] text-slate-200" />
+        <button data-play-upload-go onClick={() => build('aab', false, true)} disabled={busy || !!issue || !key || !sa}
+          className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#63c74d] px-2 py-1.5 text-[11px] font-bold text-slate-950 hover:brightness-110 disabled:opacity-50 cursor-pointer">
+          <CloudUpload className="h-3.5 w-3.5" /> {tl('Собрать AAB и загрузить', 'Build the AAB and upload')}
+        </button>
+        <p className="text-[10px] leading-relaxed text-slate-500">
+          {tl('Ключ: Google Cloud → IAM → Сервисные аккаунты → Ключи → JSON; затем Play Console → Пользователи и разрешения → пригласите почту аккаунта. Первый AAB нового приложения загрузите вручную, дальше — отсюда. Без «Сразу выпустить» выпуск остаётся черновиком в Play Console.',
+            'Key: Google Cloud → IAM → Service accounts → Keys → JSON; then Play Console → Users and permissions → invite the account e-mail. Upload the first AAB of a new app by hand, then use this button. Without "Release right away" the release stays a draft in Play Console.')}
+        </p>
       </div>
       <p className="text-[10px] leading-relaxed text-slate-500">
         {tl(

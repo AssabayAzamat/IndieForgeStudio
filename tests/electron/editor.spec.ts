@@ -360,3 +360,138 @@ test('editor: iOS — Xcode project with the TestFlight workflow', async () => {
   expect(icon[25], 'icon without alpha channel (App Store rule)').toBe(2);
   expect(errors, 'editor console errors').toEqual([]);
 });
+
+/** A stand-in for Google's OAuth + Android Publisher API: checks the JWT signature and records the calls. */
+async function mockGooglePlay() {
+  const http = require('node:http') as typeof import('node:http');
+  const crypto = require('node:crypto') as typeof import('node:crypto');
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const calls: { method: string; url: string; body: Buffer }[] = [];
+  const server = http.createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (c: Buffer) => chunks.push(c));
+    req.on('end', () => {
+      const body = Buffer.concat(chunks);
+      calls.push({ method: req.method!, url: req.url!, body });
+      const send = (code: number, o: unknown) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
+      if (req.url === '/token') {
+        const jwt = new URLSearchParams(body.toString()).get('assertion') || '';
+        const [h, c, s] = jwt.split('.');
+        const ok = crypto.verify('RSA-SHA256', Buffer.from(`${h}.${c}`), publicKey, Buffer.from(s, 'base64url'));
+        const claims = JSON.parse(Buffer.from(c, 'base64url').toString());
+        return ok && claims.scope.includes('androidpublisher') ? send(200, { access_token: 'tok', expires_in: 3600 }) : send(400, { error: 'invalid_grant' });
+      }
+      if (req.headers.authorization !== 'Bearer tok') return send(401, { error: { message: 'no auth' } });
+      if (/\/edits$/.test(req.url!) && req.method === 'POST') return send(200, { id: 'edit1' });
+      if (/\/bundles\?uploadType=media$/.test(req.url!)) return send(200, { versionCode: 1, sha256: 'x' });
+      if (/\/tracks\/\w+$/.test(req.url!) && req.method === 'PUT') return send(200, JSON.parse(body.toString()));
+      if (/:commit$/.test(req.url!)) return send(200, { id: 'edit1' });
+      send(404, { error: { message: 'not found ' + req.url } });
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const saFile = path.join(tmp('sa'), 'play-service-account.json');
+  fs.writeFileSync(saFile, JSON.stringify({
+    type: 'service_account', client_email: 'uploader@ci-test.iam.gserviceaccount.com',
+    private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }), token_uri: base + '/token',
+  }));
+  return { base, saFile, calls, close: () => server.close() };
+}
+
+test('editor: Google Play — build the AAB and upload it with a service account (mock API)', async () => {
+  test.skip(!fs.existsSync(path.join(ROOT, 'shells', 'dist', 'android-shell.aab')) && !process.env.EDITOR_EXE, 'no Android shell built');
+  const play = await mockGooglePlay();
+  process.env.INDIEFORGE_PLAY_API = play.base;
+  process.env.INDIEFORGE_PLAY_UPLOAD = play.base + '/upload';
+  try {
+    const { app, win } = await launchEditor(tmp('ud'));
+    editor = app;
+    await win.evaluate(() => { localStorage.setItem('indieforge_ui_lang_v1', 'en'); location.reload(); });
+    await win.waitForSelector('nav button', { timeout: 60_000 });
+    const errors = watchErrors(win);
+    await win.evaluate(() => { window.confirm = () => true; });
+    await win.locator('button[title="New Project"]').click();
+    await win.locator('[data-template=story]').click();
+    await win.waitForTimeout(1500);
+    await nav(win, 'Release');
+    await win.locator('[data-android-package]').fill('com.citest.lighttower');
+    const keys = tmp('keys');
+    await app.evaluate(({ dialog }, a) => {
+      dialog.showSaveDialog = (async (o: { defaultPath?: string }) => ({ canceled: false, filePath: a.dir + '/' + String(o.defaultPath).split(/[\/]/).pop() })) as any;
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [a.sa] })) as any;
+    }, { dir: keys, sa: play.saFile });
+    await win.locator('[data-android-create-key]').click();
+    const form = win.locator('[data-android-key-form] input');
+    await form.nth(0).fill('CI Tester');
+    await form.nth(2).fill('secret123');
+    await form.nth(3).fill('secret123');
+    await win.locator('[data-android-key-form] button').first().click();
+    await expect(win.locator('[data-android-key]')).toContainText('upload-key.ifkey');
+    await win.locator('[data-play-pick]').click();
+    await expect(win.locator('[data-play-account]')).toHaveText('uploader@ci-test.iam.gserviceaccount.com');
+    await win.locator('[data-play-upload-go]').click();
+    await expect(win.getByText('Uploaded to Google Play')).toBeVisible({ timeout: 120_000 });
+    const urls = play.calls.map((c) => `${c.method} ${c.url.replace(/\?.*/, '')}`);
+    expect(urls).toEqual([
+      'POST /token',
+      'POST /androidpublisher/v3/applications/com.citest.lighttower/edits',
+      'POST /upload/androidpublisher/v3/applications/com.citest.lighttower/edits/edit1/bundles',
+      'PUT /androidpublisher/v3/applications/com.citest.lighttower/edits/edit1/tracks/internal',
+      'POST /androidpublisher/v3/applications/com.citest.lighttower/edits/edit1:commit',
+    ]);
+    const bundle = play.calls[2].body;
+    const { inspectAndroidPackage } = require(path.join(ROOT, 'dist-electron', 'android', 'packager.js'));
+    expect(inspectAndroidPackage(bundle)).toMatchObject({ packageId: 'com.citest.lighttower', versionCode: 1 });
+    const release = JSON.parse(play.calls[3].body.toString()).releases[0];
+    expect(release).toMatchObject({ status: 'draft', versionCodes: ['1'] });
+    await expect(win.locator('[data-android-version-code]')).toHaveValue('2');
+    expect(errors, 'editor console errors').toEqual([]);
+  } finally {
+    delete process.env.INDIEFORGE_PLAY_API;
+    delete process.env.INDIEFORGE_PLAY_UPLOAD;
+    play.close();
+  }
+});
+
+test('editor: before publishing — store checks and the store kit', async () => {
+  const { app, win } = await launchEditor(tmp('ud'));
+  editor = app;
+  await win.evaluate(() => { localStorage.setItem('indieforge_ui_lang_v1', 'en'); location.reload(); });
+  await win.waitForSelector('nav button', { timeout: 60_000 });
+  const errors = watchErrors(win);
+  await win.evaluate(() => { window.confirm = () => true; });
+  await win.locator('button[title="New Project"]').click();
+  await win.locator('[data-template=story]').click();
+  await win.waitForTimeout(1500);
+  await nav(win, 'Release');
+  // a fresh template: the title and the missing texts are flagged
+  await expect(win.locator('[data-check=title]')).toHaveAttribute('data-level', 'fail');
+  await expect(win.locator('[data-check=email]')).toHaveAttribute('data-level', 'fail');
+  await win.locator('[data-listing=email]').fill('studio@example.org');
+  await win.locator('[data-listing=short]').fill('A short story about a light in an old tower.');
+  await win.locator('[data-listing=full]').fill('Lorem ipsum story text. '.repeat(12));
+  await expect(win.locator('[data-check=email]')).toHaveAttribute('data-level', 'ok');
+  await expect(win.locator('[data-check=short]')).toHaveAttribute('data-level', 'ok');
+  await expect(win.locator('[data-check=full]')).toHaveAttribute('data-level', 'ok');
+  const out = tmp('kit');
+  await app.evaluate(({ dialog }, dir) => {
+    dialog.showSaveDialog = (async (o: { defaultPath?: string }) => ({ canceled: false, filePath: dir + '/' + String(o.defaultPath).split(/[\/]/).pop() })) as any;
+  }, out);
+  await win.locator('[data-store-kit]').click();
+  await expect.poll(() => fs.readdirSync(out).filter((f) => f.endsWith('.zip')).length, { timeout: 120_000 }).toBe(1);
+  await win.waitForTimeout(500);
+  const { readZip } = require(path.join(ROOT, 'dist-electron', 'android', 'zip.js'));
+  const entries = readZip(fs.readFileSync(path.join(out, fs.readdirSync(out)[0]))) as { name: string; data: Buffer }[];
+  const png = (n: string) => { const d = entries.find((e) => e.name === n)!.data; return [d.readUInt32BE(16), d.readUInt32BE(20)]; };
+  expect(png('google-play/feature-graphic-1024x500.png')).toEqual([1024, 500]);
+  expect(png('steam/header-capsule-920x430.png')).toEqual([920, 430]);
+  expect(png('steam/library-hero-3840x1240.png')).toEqual([3840, 1240]);
+  expect(png('app-store/icon-1024.png')).toEqual([1024, 1024]);
+  expect(png('google-play/icon-512.png')).toEqual([512, 512]);
+  const listing = entries.find((e) => e.name === 'store-listing.txt')!.data.toString();
+  expect(listing).toContain('studio@example.org');
+  expect(listing).toContain('[FIX] ');
+  expect(entries.find((e) => e.name === 'privacy-policy.html')!.data.toString()).toContain('studio@example.org');
+  expect(errors, 'editor console errors').toEqual([]);
+});

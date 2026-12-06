@@ -791,6 +791,24 @@ export type VnButtonSkin = 'classic' | 'pill' | 'glass' | 'paper' | 'pixel' | 'n
 export type VnTextboxDecor = 'classic' | 'glass' | 'pastel' | 'paper' | 'pixel' | 'neon' | 'cinema' | 'storybook';
 
 
+export interface StoreListing {
+  /** Google Play short description (≤ 80 characters), also used as the Steam / App Store subtitle */
+  shortDescription?: string;
+  /** full description (Google Play ≤ 4000, App Store ≤ 4000, Steam "About this game") */
+  fullDescription?: string;
+  /** contact e-mail for the store page and the privacy policy */
+  contactEmail?: string;
+  /** developer / studio name shown in the store and the privacy policy */
+  developerName?: string;
+  /** website (optional) */
+  website?: string;
+  /** answers for the age-rating questionnaires */
+  rating?: { violence?: 'none' | 'cartoon' | 'realistic'; scary?: boolean; romance?: boolean; language?: boolean; gambling?: boolean };
+  /** path of the Google Play service account JSON on this computer (never stored inside the project file's export) */
+  googlePlayServiceAccountPath?: string;
+  googlePlayTrack?: 'internal' | 'alpha' | 'beta' | 'production';
+}
+
 export interface GameProject {
   version: number;
   id: string;
@@ -826,6 +844,8 @@ export interface GameProject {
   iosBundleId?: string;
   /** iOS build number of the last exported project */
   iosBuild?: number;
+  /** Store page texts and publishing settings (Release → Publish in stores) */
+  storeListing?: StoreListing;
   uiSettings?: GameUISettings;
   assets?: GameAssetItem[];
   items?: GameItemDef[];

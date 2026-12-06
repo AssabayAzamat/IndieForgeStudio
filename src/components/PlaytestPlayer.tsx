@@ -19,6 +19,7 @@ import {
   Globe,
   Maximize2,
   Monitor,
+  Store,
   Package,
   Pause,
   Play,
@@ -67,6 +68,7 @@ import { buildWebGame, webBuildZip } from '../utils/webExport';
 import qrcode from 'qrcode-generator';
 import { DesktopRelease } from './release/DesktopRelease';
 import { IosRelease } from './release/IosRelease';
+import { PublishWizard } from './release/PublishWizard';
 import { AndroidRelease } from './release/AndroidRelease';
 import { audioEngine } from '../utils/audioEngine';
 import { validateProject } from '../utils/projectValidation';
@@ -2586,6 +2588,14 @@ export const PlaytestPlayer: React.FC<PlaytestPlayerProps> = ({
               {tl('iPhone и iPad (App Store)', 'iPhone and iPad (App Store)')}
             </div>
             <IosRelease project={project} t={t} buildVersion={buildVersion} compressImages={webCompress} onProjectChange={onProjectChange} onStatus={setExportStatus} />
+          </div>
+
+          <div className="border-t border-[#242d3d] pt-3 space-y-2">
+            <div className="text-[11px] font-bold text-[#63c74d] flex items-center gap-1.5">
+              <Store className="h-3.5 w-3.5" />
+              {tl('Перед публикацией в магазинах', 'Before publishing in stores')}
+            </div>
+            <PublishWizard project={project} onProjectChange={onProjectChange} onStatus={setExportStatus} />
           </div>
 
           {exportStatus && (

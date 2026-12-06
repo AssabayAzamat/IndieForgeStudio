@@ -41,6 +41,13 @@ contextBridge.exposeInMainWorld('indieForgeAPI', {
     return () => ipcRenderer.removeListener('update:event', fn);
   },
   platform: process.platform,
+  pickServiceAccount: () => ipcRenderer.invoke('publish:pick-service-account'),
+  serviceAccountInfo: (p: string) => ipcRenderer.invoke('publish:service-account-info', p),
+  onPublishProgress: (cb: (e: Record<string, unknown>) => void) => {
+    const fn = (_: unknown, payload: Record<string, unknown>) => cb(payload);
+    ipcRenderer.on('publish:progress', fn);
+    return () => ipcRenderer.removeListener('publish:progress', fn);
+  },
   iosBuild: (req: Record<string, unknown>) => ipcRenderer.invoke('ios:build', req),
   gameTargets: () => ipcRenderer.invoke('game:targets'),
   exportGameTargets: (payload: Record<string, unknown>) => ipcRenderer.invoke('game:export-targets', payload),
