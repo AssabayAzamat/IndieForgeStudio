@@ -22,7 +22,8 @@
     "test:games": "node scripts/build-engine.mjs && playwright test",
     "test:editor": "playwright test -c playwright.electron.config.ts",
     "test:android": "playwright test -c playwright.android.config.ts",
-    "build:shells": "node scripts/build-shells.mjs android"
+    "build:shells": "node scripts/build-shells.mjs android",
+    "test:ios": "playwright test -c playwright.ios.config.ts"
   },
   "dependencies": {
     "@types/three": "^0.171.0",

@@ -327,3 +327,36 @@ test('editor: game for Windows, macOS and Linux + Steam package with a depot per
   expect(s.filter((n) => /steambuild\/depot_build_\d+\.vdf$/.test(n)).length).toBe(4);
   expect(errors, 'editor console errors').toEqual([]);
 });
+
+test('editor: iOS — Xcode project with the TestFlight workflow', async () => {
+  test.skip(!fs.existsSync(path.join(ROOT, 'shells', 'dist', 'ios-template.zip')) && !process.env.EDITOR_EXE, 'no iOS template');
+  const { app, win } = await launchEditor(tmp('ud'));
+  editor = app;
+  await win.evaluate(() => { localStorage.setItem('indieforge_ui_lang_v1', 'en'); location.reload(); });
+  await win.waitForSelector('nav button', { timeout: 60_000 });
+  const errors = watchErrors(win);
+  await win.evaluate(() => { window.confirm = () => true; });
+  await win.locator('button[title="New Project"]').click();
+  await win.locator('[data-template=story]').click();
+  await win.waitForTimeout(1500);
+  await nav(win, 'Release');
+  const out = tmp('ios');
+  await app.evaluate(({ dialog }, dir) => {
+    dialog.showSaveDialog = (async (o: { defaultPath?: string }) => ({ canceled: false, filePath: dir + '/' + String(o.defaultPath).split(/[\/]/).pop() })) as any;
+  }, out);
+  await win.locator('[data-ios-bundle]').fill('com.citest.light-tower');
+  await win.locator('[data-ios-export]').click();
+  await expect.poll(() => fs.readdirSync(out).filter((f) => f.endsWith('.zip')).length, { timeout: 120_000 }).toBe(1);
+  const zip = fs.readFileSync(path.join(out, fs.readdirSync(out)[0]));
+  const { inspectIosProject } = require(path.join(ROOT, 'dist-electron', 'ios', 'packager.js'));
+  const { readZip } = require(path.join(ROOT, 'dist-electron', 'android', 'zip.js'));
+  expect(inspectIosProject(zip)).toMatchObject({ bundleId: 'com.citest.light-tower', build: '1' });
+  const names = (readZip(zip) as { name: string }[]).map((e) => e.name);
+  for (const f of ['.github/workflows/testflight.yml', 'codemagic.yaml', 'README.md', 'ios/capacitor-ios/Package.swift', 'ios/App/App/public/index.html']) {
+    expect(names.some((n) => n.endsWith('/' + f)), f).toBe(true);
+  }
+  const icon = (readZip(zip) as { name: string; data: Buffer }[]).find((e) => e.name.endsWith('AppIcon-512@2x.png'))!.data;
+  expect(icon.readUInt32BE(16), 'icon 1024 wide').toBe(1024);
+  expect(icon[25], 'icon without alpha channel (App Store rule)').toBe(2);
+  expect(errors, 'editor console errors').toEqual([]);
+});

@@ -41,6 +41,7 @@ contextBridge.exposeInMainWorld('indieForgeAPI', {
     return () => ipcRenderer.removeListener('update:event', fn);
   },
   platform: process.platform,
+  iosBuild: (req: Record<string, unknown>) => ipcRenderer.invoke('ios:build', req),
   gameTargets: () => ipcRenderer.invoke('game:targets'),
   exportGameTargets: (payload: Record<string, unknown>) => ipcRenderer.invoke('game:export-targets', payload),
   exportSteamMulti: (payload: Record<string, unknown>) => ipcRenderer.invoke('game:export-steam-multi', payload),

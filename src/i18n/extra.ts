@@ -855,6 +855,16 @@ const ROWS: Row[] = [
   ['Steam: one depot per OS', 'Steam：每个系统一个 depot', 'Steam：OSごとにデポ', 'Steam: OS별 디포'],
   ['Steam package for all selected OSes', '适用于所有所选系统的 Steam 包', '選択した全OS向けSteamパッケージ', '선택한 모든 OS용 Steam 패키지'],
   ['Take depot numbers from Steamworks → SteamPipe → Depots. The package includes a guide for the settings of each OS.', 'depot 编号可在 Steamworks → SteamPipe → Depots 中找到。包内附有各系统的设置说明。', 'デポ番号は Steamworks → SteamPipe → デポ で確認してください。パッケージには各OSの設定ガイドが入っています。', '디포 번호는 Steamworks → SteamPipe → 디포에서 확인하세요. 패키지에 OS별 설정 안내가 들어 있습니다.'],
+  // ── Object Workshop ──
+  ['iPhone and iPad (App Store)', 'iPhone 和 iPad（App Store）', 'iPhone・iPad（App Store）', 'iPhone 및 iPad (App Store)'],
+  ['Enter a bundle ID', '请输入 Bundle ID', 'Bundle ID を入力してください', 'Bundle ID를 입력하세요'],
+  ['Format: com.studio.game (Latin letters, digits, dots and hyphens)', '格式：com.studio.game（拉丁字母、数字、点和连字符）', '形式：com.studio.game（英字・数字・ドット・ハイフン）', '형식: com.studio.game (영문, 숫자, 점, 하이픈)'],
+  ['Choose your own bundle ID', '请设置你自己的 Bundle ID', '独自の Bundle ID を決めてください', '직접 Bundle ID를 정하세요'],
+  ['iOS project saved', 'iOS 项目已保存', 'iOS プロジェクトを保存しました', 'iOS 프로젝트를 저장했습니다'],
+  ['Project for iPhone and iPad (.zip)', 'iPhone 和 iPad 项目（.zip）', 'iPhone・iPad 用プロジェクト（.zip）', 'iPhone 및 iPad용 프로젝트 (.zip)'],
+  ['No Mac needed: the zip has a ready workflow that builds the game on a cloud Mac (GitHub Actions or Codemagic) and uploads it to TestFlight. Step-by-step guide in README.md inside.', '无需 Mac：压缩包内有现成的工作流，可在云端 Mac（GitHub Actions 或 Codemagic）上构建游戏并上传到 TestFlight。详细步骤见包内 README.md。', 'Mac は不要です。zip にはクラウドの Mac（GitHub Actions または Codemagic）でゲームをビルドして TestFlight にアップロードするワークフローが入っています。手順は中の README.md を参照してください。', 'Mac이 필요 없습니다. zip에는 클라우드 Mac(GitHub Actions 또는 Codemagic)에서 게임을 빌드해 TestFlight에 올리는 워크플로가 들어 있습니다. 단계별 안내는 안의 README.md를 보세요.'],
+  ['You need an Apple Developer account ($99/year) and an App Store Connect API key. The build number goes up by itself.', '需要 Apple Developer 账号（每年 99 美元）和 App Store Connect API 密钥。构建号会自动递增。', 'Apple Developer アカウント（年99ドル）と App Store Connect API キーが必要です。ビルド番号は自動で増えます。', 'Apple Developer 계정(연 99달러)과 App Store Connect API 키가 필요합니다. 빌드 번호는 자동으로 올라갑니다.'],
+  ['Without an account, the game runs on iPhone as a website: "Download zip for a website / itch.io" → Safari → Add to Home Screen.', '没有账号时，游戏可作为网站在 iPhone 上运行：“下载网站 / itch.io 用 zip” → Safari → 添加到主屏幕。', 'アカウントがなくても、ゲームはサイトとして iPhone で動きます：「サイト / itch.io 用 zip をダウンロード」→ Safari →「ホーム画面に追加」。', '계정이 없어도 게임을 웹사이트로 iPhone에서 실행할 수 있습니다: "웹사이트 / itch.io용 zip 다운로드" → Safari → 홈 화면에 추가.'],
 ];
 
 const DICT: Record<'zh' | 'ja' | 'ko', Dict> = { zh: {}, ja: {}, ko: {} };

@@ -221,3 +221,30 @@ jobs:
           name: cross-os-launch-${{ matrix.os }}
           path: test-results-electron/
           if-no-files-found: ignore
+
+  # iOS without an Apple account: the Xcode project the editor exports is built for the Simulator and started
+  # on iPhone and iPad simulators (screenshots in the artifacts). TestFlight needs the author's account.
+  ios:
+    name: iOS Simulator
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: The iOS template still builds from source (shells/capacitor)
+        run: node scripts/build-shells.mjs ios
+      - run: npx playwright install chromium
+      - name: Game as an iOS app on iPhone and iPad simulators
+        run: npm run test:ios
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator
+          path: |
+            test-results-ios/
+            playwright-report-ios/
+          if-no-files-found: ignore

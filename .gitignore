@@ -24,6 +24,8 @@ playwright-report/
 playwright-report-electron/
 .cache/
 test-results-android/
+test-results-ios/
+playwright-report-ios/
 playwright-report-android/
 
 # native app shells: sources are committed, build trees are not (the built shells live in shells/dist)

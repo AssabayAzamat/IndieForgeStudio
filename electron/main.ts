@@ -12,6 +12,7 @@ import { startPhonePreview, stopPhonePreview, type PreviewFile } from './phonePr
 import { buildAndroidPackage } from './android/packager';
 import { newKeyFile, readKeyFile, testKey, unlockKey } from './android/keystore';
 import { initUpdater } from './updater';
+import { buildIosProject } from './ios/packager';
 import { GAME_TARGETS, buildGameZips, buildSteamMultiOs, hostTarget, type GameTarget, type SteamDepot } from './crossBuild';
 
 let mainWindow: BrowserWindow | null = null;
@@ -358,6 +359,38 @@ ipcMain.handle('android:build', async (_e, p: AndroidBuildRequest) => {
       title: p.kind === 'aab' ? 'Save for Google Play (.aab)' : 'Save Android app (.apk)',
       defaultPath: `${p.slug}-${p.versionName || '1.0'}.${ext}`,
       filters: [{ name: p.kind === 'aab' ? 'Android App Bundle' : 'Android app', extensions: [ext] }],
+    });
+    if (res.canceled || !res.filePath) return { ok: false, canceled: true };
+    await fs.writeFile(res.filePath, bytes);
+    return { ok: true, filePath: res.filePath, bytes: bytes.length };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+});
+
+// ── iOS: Xcode project + cloud build workflow (TestFlight) ──
+interface IosBuildRequest {
+  html: string;
+  title: string;
+  slug: string;
+  bundleId: string;
+  version: string;
+  build: number;
+  orientation: 'landscape' | 'any';
+  icon?: Uint8Array;
+}
+
+ipcMain.handle('ios:build', async (_e, p: IosBuildRequest) => {
+  try {
+    const template = await fs.readFile(shellFile('ios-template.zip'));
+    const bytes = buildIosProject({
+      template, html: p.html, title: p.title, slug: p.slug, bundleId: p.bundleId,
+      version: p.version, build: p.build, orientation: p.orientation, icon: p.icon ? Buffer.from(p.icon) : undefined,
+    });
+    const res = await dialog.showSaveDialog({
+      title: 'iOS project (Xcode + TestFlight workflow)',
+      defaultPath: `${p.slug}-ios-${p.version}.zip`,
+      filters: [{ name: 'ZIP', extensions: ['zip'] }],
     });
     if (res.canceled || !res.filePath) return { ok: false, canceled: true };
     await fs.writeFile(res.filePath, bytes);

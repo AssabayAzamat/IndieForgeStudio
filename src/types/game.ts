@@ -822,6 +822,10 @@ export interface GameProject {
   androidVersionCode?: number;
   /** path of the signing key file (.ifkey) on this computer; the password is never stored */
   androidKeyPath?: string;
+  /** iOS bundle id (App Store); defaults to the Android application id */
+  iosBundleId?: string;
+  /** iOS build number of the last exported project */
+  iosBuild?: number;
   uiSettings?: GameUISettings;
   assets?: GameAssetItem[];
   items?: GameItemDef[];
