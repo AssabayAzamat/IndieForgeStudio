@@ -48,6 +48,9 @@ contextBridge.exposeInMainWorld('indieForgeAPI', {
     ipcRenderer.on('publish:progress', fn);
     return () => ipcRenderer.removeListener('publish:progress', fn);
   },
+  licenseStatus: () => ipcRenderer.invoke('license:status'),
+  licenseActivate: (text: string) => ipcRenderer.invoke('license:activate', text),
+  licenseRemove: () => ipcRenderer.invoke('license:remove'),
   iosBuild: (req: Record<string, unknown>) => ipcRenderer.invoke('ios:build', req),
   gameTargets: () => ipcRenderer.invoke('game:targets'),
   exportGameTargets: (payload: Record<string, unknown>) => ipcRenderer.invoke('game:export-targets', payload),

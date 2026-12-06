@@ -104,6 +104,9 @@ export interface IndieForgeAPI {
   updateOpenPage?: () => Promise<void>;
   onUpdateEvent?: (cb: (e: UpdateEvent) => void) => () => void;
   platform?: string;
+  licenseStatus?: () => Promise<import('../utils/license').LicenseState & { error?: string }>;
+  licenseActivate?: (text: string) => Promise<{ ok: boolean; error?: string; status?: import('../utils/license').LicenseState }>;
+  licenseRemove?: () => Promise<{ ok: boolean; status?: import('../utils/license').LicenseState }>;
   iosBuild?: (req: { html: string; title: string; slug: string; bundleId: string; version: string; build: number; orientation: 'landscape' | 'any'; icon?: Uint8Array }) => Promise<{ ok: boolean; canceled?: boolean; error?: string; filePath?: string; bytes?: number }>;
   gameTargets?: () => Promise<{ host: string; targets: GameTarget[] }>;
   exportGameTargets?: (payload: { targets: GameTarget[]; payload: SteamPackagePayload }) => Promise<{ ok: boolean; canceled?: boolean; error?: string; files?: { target: GameTarget; file: string; bytes: number }[] }>;

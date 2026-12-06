@@ -925,6 +925,20 @@ const ROWS: Row[] = [
   ['Developer or studio name', '开发者或工作室名称', '開発者またはスタジオ名', '개발자 또는 스튜디오 이름'],
   ['Has an ending', '有结局', 'エンディングがある', '엔딩이 있음'],
   ['Add an "Ending" step so the game can be finished.', '添加“结局”步骤，让游戏可以通关。', 'ゲームを最後まで遊べるよう「エンディング」ステップを追加してください。', '게임을 끝낼 수 있도록 "엔딩" 단계를 추가하세요.'],
+  // ── Object Workshop ──
+  ['"Made with IndieForge Studio" splash at game start (2 seconds)', '游戏启动时显示“Made with IndieForge Studio”开场画面（2 秒）', 'ゲーム起動時に「Made with IndieForge Studio」のスプラッシュ（2秒）', '게임 시작 시 "Made with IndieForge Studio" 스플래시 (2초)'],
+  ['Always on in the free version; licence — in About.', '免费版始终开启；许可证在“关于”中。', '無料版では常にオンです。ライセンスは「情報」から。', '무료 버전에서는 항상 켜져 있습니다. 라이선스는 "정보"에서.'],
+  ['This key is not valid (signature mismatch)', '此密钥无效（签名不匹配）', 'このキーは無効です（署名が一致しません）', '이 키는 유효하지 않습니다 (서명 불일치)'],
+  ['This does not look like a licence key', '这看起来不是许可证密钥', 'ライセンスキーではないようです', '라이선스 키가 아닌 것 같습니다'],
+  ['Licence {0}: {1}', '许可证 {0}：{1}', 'ライセンス {0}：{1}', '라이선스 {0}: {1}'],
+  ['Remove', '移除', '削除', '제거'],
+  ['Free version: games show a "Made with IndieForge Studio" splash.', '免费版：游戏会显示“Made with IndieForge Studio”开场画面。', '無料版：ゲームに「Made with IndieForge Studio」のスプラッシュが表示されます。', '무료 버전: 게임에 "Made with IndieForge Studio" 스플래시가 표시됩니다.'],
+  ['Activate', '激活', '有効化', '활성화'],
+  ['Pack "{0}": {1} added', '素材包“{0}”：已添加 {1} 个', 'パック「{0}」：{1} 件追加', '팩 "{0}": {1}개 추가됨'],
+  ['This is not an IndieForge pack (.ifpack)', '这不是 IndieForge 素材包（.ifpack）', 'IndieForge パック（.ifpack）ではありません', 'IndieForge 팩(.ifpack)이 아닙니다'],
+  ['Save the asset pack (.ifpack)', '保存素材包（.ifpack）', 'アセットパックを保存（.ifpack）', '애셋 팩 저장 (.ifpack)'],
+  ['Import pack (.ifpack)', '导入素材包（.ifpack）', 'パックをインポート（.ifpack）', '팩 가져오기 (.ifpack)'],
+  ['Save as a pack', '另存为素材包', 'パックとして保存', '팩으로 저장'],
 ];
 
 const DICT: Record<'zh' | 'ja' | 'ko', Dict> = { zh: {}, ja: {}, ko: {} };

@@ -495,3 +495,99 @@ test('editor: before publishing — store checks and the store kit', async () =>
   expect(entries.find((e) => e.name === 'privacy-policy.html')!.data.toString()).toContain('studio@example.org');
   expect(errors, 'editor console errors').toEqual([]);
 });
+
+test('editor: licence (Ed25519) — free version forces the splash, a valid licence removes it', async () => {
+  const crypto = require('node:crypto') as typeof import('node:crypto');
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+  const b64url = (b: Buffer | string) => Buffer.from(b).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+  const issue = (key: import('node:crypto').KeyObject, name: string) => {
+    const head = 'IFL1.' + b64url(JSON.stringify({ v: 1, id: 'test-' + name, name, plan: 'pro', issued: '2026-12-06' }));
+    return head + '.' + b64url(crypto.sign(null, Buffer.from(head), key));
+  };
+  process.env.INDIEFORGE_LICENSE_PUBKEY = publicKey.export({ type: 'spki', format: 'pem' }).toString();
+  try {
+    const { app, win } = await launchEditor(tmp('ud'));
+    editor = app;
+    await win.evaluate(() => { localStorage.setItem('indieforge_ui_lang_v1', 'en'); location.reload(); });
+    await win.waitForSelector('nav button', { timeout: 60_000 });
+    const errors = watchErrors(win);
+    await win.evaluate(() => { window.confirm = () => true; });
+    await win.locator('button[title="New Project"]').click();
+    await win.locator('[data-template=story]').click();
+    await win.waitForTimeout(1500);
+    const out = tmp('lic');
+    await app.evaluate(({ dialog }, dir) => {
+      let n = 0;
+      dialog.showSaveDialog = (async (o: { defaultPath?: string }) => ({ canceled: false, filePath: dir + '/' + (n++) + '-' + String(o.defaultPath).split(/[\/]/).pop() })) as any;
+    }, out);
+    const { readZip } = require(path.join(ROOT, 'dist-electron', 'android', 'zip.js'));
+    const exportWeb = async (n: number) => {
+      await nav(win, 'Release');
+      await win.locator('[data-export-web]').click();
+      await expect.poll(() => fs.readdirSync(out).length, { timeout: 120_000 }).toBe(n);
+      await win.waitForTimeout(500);
+      const f = fs.readdirSync(out).sort()[n - 1];
+      return (readZip(fs.readFileSync(path.join(out, f))) as { name: string; data: Buffer }[]).find((e) => e.name === 'index.html')!.data.toString();
+    };
+    // free: the splash is forced
+    await win.locator('[data-about]').click();
+    await expect(win.locator('[data-license]')).toHaveAttribute('data-license-mode', 'free');
+    await win.mouse.click(5, 5); // close About (click outside the dialog)
+    expect(await exportWeb(1)).toContain('"madeWith":true');
+    // a licence signed with another key is refused
+    await win.locator('[data-about]').click();
+    const other = crypto.generateKeyPairSync('ed25519').privateKey;
+    await win.locator('[data-license-input]').fill(issue(other, 'Mallory'));
+    await win.locator('[data-license-activate]').click();
+    await expect(win.getByText('signature mismatch')).toBeVisible();
+    // a valid licence: pro, the splash becomes optional (off by default)
+    await win.locator('[data-license-input]').fill(issue(privateKey, 'CI Studio'));
+    await win.locator('[data-license-activate]').click();
+    await expect(win.locator('[data-license]')).toHaveAttribute('data-license-mode', 'pro');
+    await expect(win.locator('[data-license]')).toContainText('CI Studio');
+    await win.mouse.click(5, 5);
+    expect(await exportWeb(2)).toContain('"madeWith":false');
+    expect(errors, 'editor console errors').toEqual([]);
+  } finally {
+    delete process.env.INDIEFORGE_LICENSE_PUBKEY;
+  }
+});
+
+test('editor: asset pack (.ifpack) — import and save', async () => {
+  const zlib = require('node:zlib') as typeof import('node:zlib');
+  const { writeZip, readZip } = require(path.join(ROOT, 'dist-electron', 'android', 'zip.js'));
+  const png = fs.readFileSync(path.join(ROOT, 'build', 'icon.png'));
+  const pack = writeZip([
+    { name: 'pack.json', method: 8, data: Buffer.from(JSON.stringify({ format: 'indieforge-pack', v: 1, name: 'Forest Pack', author: 'CI', license: 'CC0', items: [
+      { file: 'assets/tree.png', name: 'Tree', kind: 'image' }, { file: 'assets/rock.png', name: 'Rock', kind: 'image' }] })) },
+    { name: 'assets/tree.png', method: 8, data: png },
+    { name: 'assets/rock.png', method: 0, data: png },
+  ]);
+  void zlib;
+  const packFile = path.join(tmp('pack'), 'forest.ifpack');
+  fs.writeFileSync(packFile, pack);
+  const { app, win } = await launchEditor(tmp('ud'));
+  editor = app;
+  await win.evaluate(() => { localStorage.setItem('indieforge_ui_lang_v1', 'en'); location.reload(); });
+  await win.waitForSelector('nav button', { timeout: 60_000 });
+  const errors = watchErrors(win);
+  await win.evaluate(() => { window.confirm = () => true; });
+  await win.locator('button[title="New Project"]').click();
+  await win.locator('[data-template=story]').click();
+  await win.waitForTimeout(1500);
+  await nav(win, 'Assets');
+  await win.locator('[data-pack-file]').setInputFiles(packFile);
+  await expect(win.getByText('Pack "Forest Pack": 2 added')).toBeVisible();
+  const out = tmp('pack-out');
+  await app.evaluate(({ dialog }, dir) => {
+    dialog.showSaveDialog = (async (o: { defaultPath?: string }) => ({ canceled: false, filePath: dir + '/' + String(o.defaultPath).split(/[\/]/).pop() })) as any;
+  }, out);
+  await win.locator('[data-pack-export]').click();
+  await expect.poll(() => fs.readdirSync(out).length, { timeout: 60_000 }).toBe(1);
+  await win.waitForTimeout(300);
+  const entries = readZip(fs.readFileSync(path.join(out, fs.readdirSync(out)[0]))) as { name: string; data: Buffer }[];
+  const manifest = JSON.parse(entries.find((e) => e.name === 'pack.json')!.data.toString());
+  expect(manifest.items.map((i: { name: string }) => i.name)).toEqual(expect.arrayContaining(['Tree', 'Rock']));
+  expect(entries.find((e) => e.name === manifest.items[0].file)!.data.equals(png)).toBe(true);
+  expect(errors, 'editor console errors').toEqual([]);
+});

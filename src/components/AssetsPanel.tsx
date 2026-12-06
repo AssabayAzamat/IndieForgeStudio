@@ -1,8 +1,11 @@
-import React, { useState } from 'react';
-import { FolderOpen, ImagePlus, Music, Trash2, Upload } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { FolderOpen, ImagePlus, Music, Package, PackageOpen, Trash2, Upload } from 'lucide-react';
 import type { GameAssetItem, GameProject, MusicTrack } from '../types/game';
 import type { TranslationStrings } from '../i18n/translations';
-import { pickAudioAsset, pickImageAsset } from '../utils/ipcBridge';
+import { exportZipArchive, pickAudioAsset, pickImageAsset } from '../utils/ipcBridge';
+import { buildAssetPack, readAssetPack } from '../utils/assetPack';
+import { tl } from '../i18n/extra';
+import { slugify } from '../utils/webExport';
 
 interface AssetsPanelProps {
   project: GameProject;
@@ -20,6 +23,26 @@ export const AssetsPanel: React.FC<AssetsPanelProps> = ({
   const [toast, setToast] = useState<string | null>(null);
 
   const assets = project.assets || [];
+  const packInput = useRef<HTMLInputElement>(null);
+
+  const importPack = async (file: File) => {
+    try {
+      const { manifest, assets: added } = await readAssetPack(new Uint8Array(await file.arrayBuffer()));
+      onUpdateProject((p) => ({ ...p, assets: [...(p.assets || []), ...added] }));
+      setToast(tl('Набор «{0}»: добавлено {1}', 'Pack "{0}": {1} added').replace('{0}', manifest.name).replace('{1}', String(added.length)) + (manifest.license ? ` · ${manifest.license}` : ''));
+    } catch {
+      setToast(tl('Это не набор IndieForge (.ifpack)', 'This is not an IndieForge pack (.ifpack)'));
+    }
+    setTimeout(() => setToast(null), 4000);
+  };
+
+  const exportPack = async () => {
+    if (!assets.length) return;
+    const name = project.title || 'Assets';
+    const bytes = buildAssetPack(assets, { name, author: project.storeListing?.developerName || project.author, license: project.storeListing?.website ? `See ${project.storeListing.website}` : undefined });
+    const slug = slugify(name) || 'assets';
+    await exportZipArchive(bytes, slug, `${slug}.ifpack`, tl('Сохранить набор ассетов (.ifpack)', 'Save the asset pack (.ifpack)'));
+  };
 
   const importImage = async () => {
     const res = await pickImageAsset();
@@ -115,6 +138,18 @@ export const AssetsPanel: React.FC<AssetsPanelProps> = ({
               <Upload className="h-4 w-4" />
               {t.assetsImportAudio}
             </button>
+            <button data-pack-import onClick={() => packInput.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#242d3d] bg-[#161c2a] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1f2738] cursor-pointer">
+              <PackageOpen className="h-4 w-4 text-[#2ce8f5]" />
+              {tl('Импорт набора (.ifpack)', 'Import pack (.ifpack)')}
+            </button>
+            <button data-pack-export onClick={exportPack} disabled={!assets.length}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#242d3d] bg-[#161c2a] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1f2738] disabled:opacity-50 cursor-pointer">
+              <Package className="h-4 w-4 text-[#2ce8f5]" />
+              {tl('Сохранить как набор', 'Save as a pack')}
+            </button>
+            <input ref={packInput} type="file" accept=".ifpack,.zip" className="hidden" data-pack-file
+              onChange={(e) => { const f = e.target.files?.[0]; if (f) void importPack(f); e.target.value = ''; }} />
           </div>
         </div>
 

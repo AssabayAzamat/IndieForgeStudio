@@ -31,7 +31,7 @@ export function customArtCount(p: GameProject): number {
   let n = 0;
   for (const c of p.characters || []) if (isData(c.faceImageDataUrl) || isData(c.customImageDataUrl)) n++;
   for (const s of p.scenes || []) if (isData(s.customImageDataUrl) || isData(s.paintedDataUrl)) n++;
-  for (const a of p.assets || []) if (isData((a as { imageDataUrl?: string }).imageDataUrl)) n++;
+  for (const a of p.assets || []) if (a.kind === 'image' && isData(a.dataUrl)) n++;
   return n;
 }
 

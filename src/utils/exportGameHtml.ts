@@ -1,3 +1,4 @@
+import { madeWithSplash } from './license';
 import { chibiBattler } from '../engine3d/chibi';
 import type { GameCharacter, GameProject } from '../types/game';
 import { TRANSLATIONS, type TranslationStrings } from '../i18n/translations';
@@ -301,7 +302,7 @@ export function buildStandaloneGameHtml(project: GameProject, uiT?: TranslationS
     })),
   };
 
-  const safeJson = JSON.stringify(optimizedProject).replace(/</g, '\\u003c');
+  const safeJson = JSON.stringify({ ...optimizedProject, madeWith: madeWithSplash(project.madeWithSplash) }).replace(/</g, '\\u003c');
   const safeTitle = translatedTitle.replace(/[<>]/g, '');
   const labels = {
     start: langT.btnNewGame || langT.playtestTitleScreen,
@@ -525,6 +526,17 @@ export function buildStandaloneGameHtml(project: GameProject, uiT?: TranslationS
   ${logicOn ? `<script>${LOGIC_SRC.replace(/<\/script/gi, '<\\/script')}</script>` : ''}
   <script>
     const PROJECT = ${safeJson};
+    // "Made with IndieForge Studio": 2 s at start (free editor licence, or the author's choice); a click skips it.
+    if (PROJECT.madeWith) (function () {
+      const d = document.createElement('div');
+      d.id = 'made-with';
+      d.setAttribute('style', 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#0b0f17;color:#e2e8f0;font:600 15px system-ui,sans-serif;transition:opacity .5s;cursor:pointer');
+      d.innerHTML = '<div style="font-size:12px;letter-spacing:.2em;color:#64748b;text-transform:uppercase">Made with</div><div style="font-size:26px;font-weight:800;color:#2ce8f5">IndieForge Studio</div>';
+      const done = () => { d.style.opacity = '0'; setTimeout(() => d.remove(), 500); };
+      d.addEventListener('click', done);
+      document.body.appendChild(d);
+      setTimeout(done, 2000);
+    })();
     // Phones / tablets: a coarse primary pointer, or touch without a hovering mouse (touch laptops keep the PC layout).
     const IS_TOUCH = !!window.matchMedia && (matchMedia('(pointer: coarse)').matches || (('ontouchstart' in window || navigator.maxTouchPoints > 0) && !matchMedia('(hover: hover)').matches));
     const ORIENT_LAND = (PROJECT.uiSettings || {}).mobileOrientation !== 'any';

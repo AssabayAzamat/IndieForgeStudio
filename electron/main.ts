@@ -12,6 +12,7 @@ import { startPhonePreview, stopPhonePreview, type PreviewFile } from './phonePr
 import { buildAndroidPackage } from './android/packager';
 import { newKeyFile, readKeyFile, testKey, unlockKey } from './android/keystore';
 import { initUpdater } from './updater';
+import { initLicense } from './license';
 import { buildIosProject } from './ios/packager';
 import { explainPlayError, parseServiceAccount, uploadToGooglePlay } from './publish/googlePlay';
 import { GAME_TARGETS, buildGameZips, buildSteamMultiOs, hostTarget, type GameTarget, type SteamDepot } from './crossBuild';
@@ -654,6 +655,7 @@ app.whenReady().then(() => {
 
   createWindow();
   initUpdater(() => mainWindow);
+  initLicense();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createWindow();

@@ -4,6 +4,7 @@ import type { GameProject, StoreListing } from '../../types/game';
 import { tl } from '../../i18n/extra';
 import { buildStoreKit, publishChecks } from '../../utils/storeKit';
 import { exportZipArchive } from '../../utils/ipcBridge';
+import { getLicenseState } from '../../utils/license';
 
 // Release → "Before publishing": what stores will reject, the store page texts, rating answers and a kit with
 // every image size + privacy policy. Uploads themselves: Google Play (Android section), TestFlight (iOS project
@@ -58,6 +59,15 @@ export const PublishWizard: React.FC<Props> = ({ project, onProjectChange, onSta
           {tl('Исправьте пункты с ✕ до отправки в Google Play и App Store: с ними игру, скорее всего, отклонят. Для itch.io и сайта это не обязательно.', 'Fix the ✕ items before sending to Google Play and the App Store: they are the usual rejection reasons. Not required for itch.io or a website.')}
         </div>
       )}
+
+      <label className="flex items-start gap-2 text-[11px] text-slate-300 cursor-pointer" data-made-with>
+        <input type="checkbox" className="mt-0.5" disabled={getLicenseState().mode === 'free'} checked={getLicenseState().mode === 'free' || !!project.madeWithSplash}
+          onChange={(e) => { const v = e.target.checked; onProjectChange?.((p) => ({ ...p, madeWithSplash: v })); }} />
+        <span>
+          {tl('Заставка «Сделано в IndieForge Studio» при запуске игры (2 секунды)', '"Made with IndieForge Studio" splash at game start (2 seconds)')}
+          {getLicenseState().mode === 'free' && <span className="block text-[10px] text-slate-500">{tl('В бесплатной версии включена всегда; лицензия — в «О программе».', 'Always on in the free version; licence — in About.')}</span>}
+        </span>
+      </label>
 
       <div className="grid grid-cols-2 gap-2">
         <label className="text-[11px] text-slate-400">{tl('Разработчик / студия', 'Developer / studio')}

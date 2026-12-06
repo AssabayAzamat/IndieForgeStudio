@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { kbd } from './utils/platform';
 import { UpdateSettingsRow, UpdateToast } from './components/app/Updates';
+import { LicenseRow, useLicenseBootstrap } from './components/app/LicenseRow';
 import {
   FilePlus2,
   FolderOpen,
@@ -222,6 +223,7 @@ export function App() {
   const [showNewMenu, setShowNewMenu] = useState<boolean>(false);
   const [showBugReport, setShowBugReport] = useState<boolean>(false);
   const [showAboutModal, setShowAboutModal] = useState<boolean>(false);
+  useLicenseBootstrap();
 
   const [language, setLanguage] = useState<LanguageCode>(loadInitialLanguage);
   const [langHintOff, setLangHintOff] = useState<string>(() => {
@@ -654,6 +656,7 @@ export function App() {
           </div>
 
           <button
+            data-about
             onClick={() => setShowAboutModal(true)}
             title={t.aboutPrivacyBtn}
             className="rounded-xl border border-[#242d3d] bg-[#181f2e] p-1.5 text-slate-300 hover:border-[#2ce8f5] hover:text-white cursor-pointer"
@@ -923,6 +926,7 @@ export function App() {
               </div>
               <div>Licenses: MIT / Electron & Chromium Open-Source Notices (bundled offline)</div>
             </div>
+            <LicenseRow />
             <UpdateSettingsRow />
           </div>
         </div>

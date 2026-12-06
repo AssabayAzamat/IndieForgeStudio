@@ -844,6 +844,8 @@ export interface GameProject {
   iosBundleId?: string;
   /** iOS build number of the last exported project */
   iosBuild?: number;
+  /** show "Made with IndieForge Studio" at game start (always on with the free editor licence) */
+  madeWithSplash?: boolean;
   /** Store page texts and publishing settings (Release → Publish in stores) */
   storeListing?: StoreListing;
   uiSettings?: GameUISettings;
