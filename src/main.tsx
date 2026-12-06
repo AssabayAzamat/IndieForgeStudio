@@ -15,3 +15,8 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 );
+
+// Browser editor (not the desktop app): install as an app and keep working offline after the first visit.
+if (!window.indieForgeAPI && /^https?:$/.test(location.protocol) && 'serviceWorker' in navigator && !import.meta.env.DEV) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('./editor-sw.js').catch(() => {}); });
+}

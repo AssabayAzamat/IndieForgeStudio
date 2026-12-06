@@ -1,8 +1,8 @@
 # IndieForge Studio
 
-**Редактор игр без кода для Windows: визуальные новеллы и 2D RPG с видом сверху — от первой сцены до `.exe` и пакета для Steam.**
+**Редактор игр без кода: визуальные новеллы и 2D RPG с видом сверху — от первой сцены до игры для Windows, macOS, Linux, Android, iPhone, браузера и Steam.**
 
-*A no-code desktop editor (Electron + React + TypeScript) for visual novels and top-down 2D RPGs. Build characters, scenes, a branching story and game logic, playtest instantly, then export a standalone Windows `.exe` or a ready-to-upload Steam package. The UI is available in Russian, English, Chinese, Japanese and Korean.*
+*A no-code game editor (Electron + React + TypeScript) for visual novels and top-down 2D RPGs. Runs on Windows, macOS, Linux and in the browser. Build characters, scenes, a branching story and game logic, playtest instantly, then release for Windows / macOS / Linux (from any OS), Steam (one depot per OS), the web / itch.io (PWA), Android (APK / AAB, one-click Google Play upload — no Java or Android Studio) and iPhone / iPad (Xcode project + cloud TestFlight workflow — no Mac). The UI is available in Russian, English, Chinese, Japanese and Korean.*
 
 Версия: `0.9.0-beta.1` (закрытая бета)
 
@@ -17,9 +17,12 @@
   - [Визуальная новелла](#визуальная-новелла)
   - [Логика игры (RPG)](#логика-игры-rpg)
   - [Интерфейс игры](#интерфейс-игры)
+  - [Ассеты](#ассеты)
   - [Звук](#звук)
   - [Локализация](#локализация)
   - [Тест игры](#тест-игры)
+  - [Выпуск: ПК, телефоны, Steam](#выпуск-пк-телефоны-steam)
+  - [Телефоны и планшеты](#телефоны-и-планшеты)
   - [Выпуск: .exe и Steam](#выпуск-exe-и-steam)
 - [Быстрый старт](#быстрый-старт)
 - [Команды](#команды)
@@ -147,7 +150,9 @@
 
 ## Быстрый старт
 
-Нужны **Node.js 20+** и **Windows 10/11** (для сборки `.exe`).
+Нужен **Node.js 22+** (для пересборки оболочек Capacitor — 24+). Редактор работает на Windows 10/11, macOS 12+ и Linux (x64); игры для любой ОС собираются с любой ОС.
+
+**Готовые установщики** — на странице [Releases](https://github.com/AssabayAzamat/IndieForgeStudio/releases): Windows (`.exe`), macOS (`.dmg`, Apple Silicon и Intel), Linux (AppImage, `.deb`). Установленный редактор обновляется сам.
 
 ```bash
 git clone https://github.com/AssabayAzamat/IndieForgeStudio.git
@@ -158,10 +163,17 @@ npm run dev
 
 `npm run dev` собирает встроенные рантаймы, запускает Vite и открывает окно Electron.
 
-Чтобы собрать установщик:
+Чтобы собрать установщик для своей ОС:
 
 ```bash
-npm run dist:offline   # установщик и win-unpacked в release/, используя локальный Electron
+npm run dist:offline   # Windows: установщик и win-unpacked в release/, используя локальный Electron
+npx electron-builder   # macOS / Linux: .dmg / AppImage и .deb в release/
+```
+
+Редактор в браузере (без установки):
+
+```bash
+npm run build:web      # dist-web/ — любой статический хостинг или GitHub Pages (pages.yml)
 ```
 
 ---
@@ -172,6 +184,8 @@ npm run dist:offline   # установщик и win-unpacked в release/, ис�
 |---|---|
 | `npm run dev` | Режим разработки: Vite + Electron с перезагрузкой |
 | `npm run dev:web` | Только веб-превью редактора в браузере |
+| `npm run build:web` | Редактор для браузера в `dist-web/` (PWA, автосохранение в IndexedDB); `pages.yml` выкладывает его на GitHub Pages |
+| `npm run test:web-editor` | Редактор в браузере (Chromium и WebKit): сохранение после перезагрузки, выпуск, работа без интернета. Нужны `npm run build` и `npm run build:web` |
 | `npm run typecheck` | Проверка типов (редактор и Electron) |
 | `npm run build` | Рантаймы → проверка типов → сборка `dist/` и `dist-electron/` |
 | `npm run build:engine` | Пересобрать рантаймы игры в `src/generated/` |
@@ -250,6 +264,8 @@ IndieForgeStudio/
 - `tests/electron/` — полный путь пользователя в редакторе на текущей ОС, вплоть до запуска скачанной игры её собственным исполняемым файлом. Игры для всех ОС и Steam-пакет — при `INDIEFORGE_CROSS_OS=1` (скачивает движки); `crossos.spec.ts` запускает игру, собранную на другой ОС.
 - `.github/workflows/ci.yml` — на каждую отправку в `main` и каждый pull request: Windows, macOS, Linux → проверка типов, сборка, тесты игр, упаковка редактора, тест упакованного редактора; Android на эмуляторе; iOS на симуляторах iPhone и iPad; игры для всех ОС собираются на Linux и запускаются на Windows и обоих Mac. Отчёты и скриншоты прикрепляются к запуску.
 - `.github/workflows/release.yml` — установщики редактора для всех ОС по тегу `v*`.
+- `.github/workflows/pages.yml` — редактор в браузере на GitHub Pages (ручной запуск, Pages нужно включить в настройках).
+- `tests/web-editor/` — редактор в браузере без Electron.
 
 Тесты работают с отдельной временной папкой данных (`INDIEFORGE_USER_DATA`) и не трогают ваши проекты.
 
@@ -282,3 +298,4 @@ IndieForgeStudio/
 
 - [`docs/vn-genre-gaps.md`](docs/vn-genre-gaps.md) — чего не хватало редактору для игр уровня известных визуальных новелл, план из 8 этапов и что сделано.
 - [`docs/ux-notes.md`](docs/ux-notes.md) — UX-проходы по редактору: найденные проблемы и исправления.
+- [`docs/cross-platform-plan.md`](docs/cross-platform-plan.md) — любая ОС и телефоны: план из 10 этапов (0–9), что сделано, как проверяется и что требует аккаунтов магазинов.

@@ -23,7 +23,9 @@
     "test:editor": "playwright test -c playwright.electron.config.ts",
     "test:android": "playwright test -c playwright.android.config.ts",
     "build:shells": "node scripts/build-shells.mjs android",
-    "test:ios": "playwright test -c playwright.ios.config.ts"
+    "test:ios": "playwright test -c playwright.ios.config.ts",
+    "build:web": "node scripts/build-engine.mjs && vite build --outDir dist-web",
+    "test:web-editor": "playwright test -c playwright.web-editor.config.ts"
   },
   "dependencies": {
     "@types/three": "^0.171.0",

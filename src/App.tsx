@@ -66,7 +66,6 @@ const PlaytestPlayer = lazy(() =>
 );
 import {
   fetchSystemSpecs,
-  isElectronEnv,
   loadDiskAutosave,
   openProjectFromDisk,
   saveDiskAutosave,
@@ -257,7 +256,8 @@ export function App() {
       })
       .catch(() => {});
 
-    if (isElectronEnv()) {
+    {
+      // desktop: autosave file on disk; browser: IndexedDB (both are larger than localStorage allows)
       loadDiskAutosave()
         .then((res) => {
           if (cancelled || !res.ok || !res.json) return;
@@ -280,9 +280,7 @@ export function App() {
     const timer = window.setTimeout(() => {
       const serialized = JSON.stringify(project);
       setProjectBytes(serialized.length);
-      if (isElectronEnv()) {
-        saveDiskAutosave(serialized).catch(() => {});
-      }
+      saveDiskAutosave(serialized).catch(() => {});
       try {
         localStorage.setItem(STORAGE_KEY, serialized);
       } catch {

@@ -1,0 +1,43 @@
+name: Editor on GitHub Pages
+
+# Publishes the browser version of the editor (npm run build:web) to GitHub Pages.
+# One-time setup: repository Settings → Pages → Source: "GitHub Actions". Then run this workflow by hand
+# (Actions → "Editor on GitHub Pages" → Run workflow). The page is public: anyone with the link can use the editor;
+# projects stay in each visitor's own browser (IndexedDB) — nothing is uploaded anywhere.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:web
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist-web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

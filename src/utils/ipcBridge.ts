@@ -8,6 +8,7 @@ import type {
   SystemSpecs,
 } from '../types/electron';
 import { optimizeImportedImageDataUrl } from './imageOptimizer';
+import { askPersistentStorage, fsaOpen, fsaSave, idbGet, idbSet } from './webStorage';
 
 export const isElectronEnv = (): boolean => Boolean(window.indieForgeAPI?.isElectron);
 
@@ -19,6 +20,8 @@ export async function saveProjectToDisk(
   if (window.indieForgeAPI) {
     return window.indieForgeAPI.saveProject({ json, suggestedName, currentPath });
   }
+  const fsa = await fsaSave(json, suggestedName, currentPath).catch(() => null);
+  if (fsa) return fsa;
   const blob = new Blob([json], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
@@ -33,6 +36,8 @@ export async function openProjectFromDisk(): Promise<OpenResult> {
   if (window.indieForgeAPI) {
     return window.indieForgeAPI.openProject();
   }
+  const fsa = await fsaOpen().catch(() => null);
+  if (fsa) return fsa;
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
@@ -183,14 +188,26 @@ export async function loadDiskAutosave(): Promise<OpenResult> {
   if (window.indieForgeAPI?.loadWorkspaceAutosave) {
     return window.indieForgeAPI.loadWorkspaceAutosave();
   }
-  return { ok: false };
+  // browser editor: IndexedDB
+  try {
+    const json = await idbGet<string>('autosave');
+    return json ? { ok: true, json } : { ok: false };
+  } catch {
+    return { ok: false };
+  }
 }
 
 export async function saveDiskAutosave(json: string): Promise<SaveResult & { bytes?: number }> {
   if (window.indieForgeAPI?.saveWorkspaceAutosave) {
     return window.indieForgeAPI.saveWorkspaceAutosave(json);
   }
-  return { ok: false };
+  try {
+    askPersistentStorage();
+    await idbSet('autosave', json);
+    return { ok: true, bytes: json.length };
+  } catch {
+    return { ok: false };
+  }
 }
 
 export async function openLocalWorkspaceFolder(): Promise<SaveResult> {

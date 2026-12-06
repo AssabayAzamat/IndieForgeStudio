@@ -1,0 +1,14 @@
+{
+  "name": "IndieForge Studio",
+  "short_name": "IndieForge",
+  "description": "Make visual novels and 2D RPGs, release them for PC, phones and Steam.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0f17",
+  "theme_color": "#0b0f17",
+  "icons": [
+    { "src": "editor-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
