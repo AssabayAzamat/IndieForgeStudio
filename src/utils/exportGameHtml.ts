@@ -2050,6 +2050,30 @@ export function buildStandaloneGameHtml(project: GameProject, uiT?: TranslationS
         else { if (audioCtx) audioCtx.resume(); if (customAudio && !muted) customAudio.play().catch(() => {}); }
       } catch {}
     });
+    // ── platform bridge: desktop (Electron / Steam), app (phone app shell), web (browser, itch.io, home-screen PWA) ──
+    const PLATFORM = window.indieForgeRuntime ? 'desktop'
+      : (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) ? 'app' : 'web';
+    document.documentElement.setAttribute('data-platform', PLATFORM);
+    /** Back gesture / Android back button: close what is open, else open the pause menu. false = nothing to close (leave). */
+    function handleBack() {
+      if (state.onTitle && !state.settingsOpen && (state.aboutText === null || state.aboutText === undefined) && !state.confirm) return false;
+      if (state.confirm || state.settingsOpen || (state.aboutText !== null && state.aboutText !== undefined) || state.overlay || state.paused) { padKey('Escape'); return true; }
+      if (UI.pauseEnabled) { padKey('Escape'); return true; }
+      return false;
+    }
+    window.__ifBack = handleBack;
+    if (PLATFORM === 'web') {
+      // A history entry of our own: the phone's back button pops it and we turn that into "close / pause" instead of leaving.
+      let armed = false;
+      const arm = () => { if (!armed && !state.onTitle) { armed = true; try { history.pushState({ ifGame: 1 }, ''); } catch {} } };
+      document.addEventListener('pointerdown', arm, { passive: true });
+      window.addEventListener('popstate', () => { armed = false; if (handleBack()) arm(); });
+      // Ask the browser to keep this site's storage (saves) even when the phone is low on space.
+      document.addEventListener('pointerdown', function keepSaves() {
+        document.removeEventListener('pointerdown', keepSaves);
+        try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch {}
+      }, { passive: true });
+    }
     // ── display: fullscreen (F11 / Alt+Enter / settings) ──
     let isFs = false;
     function syncFs() {

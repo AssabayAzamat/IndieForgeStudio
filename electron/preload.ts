@@ -16,12 +16,15 @@ contextBridge.exposeInMainWorld('indieForgeAPI', {
   saveProject: (payload: SaveProjectPayload) => ipcRenderer.invoke('project:save-file', payload),
   openProject: () => ipcRenderer.invoke('project:open-file'),
   exportHtmlGame: (payload: ExportHtmlPayload) => ipcRenderer.invoke('project:export-html', payload),
-  exportZipPackage: (payload: { bytes: Uint8Array; suggestedName?: string }) =>
+  exportZipPackage: (payload: { bytes: Uint8Array; suggestedName?: string; fileName?: string; title?: string }) =>
     ipcRenderer.invoke('project:export-zip', payload),
   exportSteamPackage: (payload: Record<string, unknown>) =>
     ipcRenderer.invoke('project:export-steam-package', payload),
   exportLocalLauncher: (payload: Record<string, unknown>) =>
     ipcRenderer.invoke('project:export-local-launcher', payload),
+  startPhonePreview: (payload: { files: { path: string; content: string | Uint8Array; type: string }[] }) =>
+    ipcRenderer.invoke('preview:start', payload),
+  stopPhonePreview: () => ipcRenderer.invoke('preview:stop'),
   pickImage: () => ipcRenderer.invoke('asset:pick-image'),
   pickAudio: () => ipcRenderer.invoke('asset:pick-audio'),
   getSteamStatus: () => ipcRenderer.invoke('steam:get-status'),

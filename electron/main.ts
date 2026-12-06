@@ -8,6 +8,7 @@ import {
   exportSteamZipWithRuntime,
   type SteamExportPayload,
 } from './steamPackageBuilder';
+import { startPhonePreview, stopPhonePreview, type PreviewFile } from './phonePreview';
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -233,12 +234,12 @@ ipcMain.handle('project:export-html', async (_event, payload: { html: string; su
   }
 });
 
-ipcMain.handle('project:export-zip', async (_event, payload: { bytes: Uint8Array; suggestedName?: string }) => {
+ipcMain.handle('project:export-zip', async (_event, payload: { bytes: Uint8Array; suggestedName?: string; fileName?: string; title?: string }) => {
   try {
     const result = await dialog.showSaveDialog({
-      title: 'Export Steam-Ready Package (.zip)',
-      defaultPath: `${payload.suggestedName || 'steam-game'}-steam-build.zip`,
-      filters: [{ name: 'Steam Depot ZIP Package', extensions: ['zip'] }],
+      title: payload.title || 'Export Steam-Ready Package (.zip)',
+      defaultPath: payload.fileName || `${payload.suggestedName || 'steam-game'}-steam-build.zip`,
+      filters: [{ name: 'ZIP', extensions: ['zip'] }],
     });
     if (result.canceled || !result.filePath) {
       return { ok: false, canceled: true };
@@ -249,6 +250,10 @@ ipcMain.handle('project:export-zip', async (_event, payload: { bytes: Uint8Array
     return { ok: false, error: error instanceof Error ? error.message : 'Failed to export Steam archive' };
   }
 });
+
+// "Test on my phone": the web build served over Wi-Fi (see phonePreview.ts).
+ipcMain.handle('preview:start', async (_event, payload: { files: PreviewFile[] }) => startPhonePreview(payload.files || []));
+ipcMain.handle('preview:stop', async () => stopPhonePreview());
 
 ipcMain.handle('project:export-steam-package', async (_event, payload: SteamExportPayload) => {
   try {
@@ -445,6 +450,8 @@ app.whenReady().then(() => {
     }
   });
 });
+
+app.on('will-quit', () => { void stopPhonePreview(); });
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {

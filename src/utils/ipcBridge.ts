@@ -64,9 +64,9 @@ export async function exportPlayableHtml(html: string, suggestedName: string): P
   return { ok: true, filePath: `${suggestedName}-playable.html` };
 }
 
-export async function exportZipArchive(bytes: Uint8Array, suggestedName: string): Promise<SaveResult> {
+export async function exportZipArchive(bytes: Uint8Array, suggestedName: string, fileName?: string, title?: string): Promise<SaveResult> {
   if (window.indieForgeAPI?.exportZipPackage) {
-    return window.indieForgeAPI.exportZipPackage({ bytes, suggestedName });
+    return window.indieForgeAPI.exportZipPackage({ bytes, suggestedName, fileName, title });
   }
   const copy = new Uint8Array(bytes.byteLength);
   copy.set(bytes);
@@ -74,10 +74,10 @@ export async function exportZipArchive(bytes: Uint8Array, suggestedName: string)
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = `${suggestedName || 'steam-game'}-steam-build.zip`;
+  anchor.download = fileName || `${suggestedName || 'steam-game'}-steam-build.zip`;
   anchor.click();
   URL.revokeObjectURL(url);
-  return { ok: true, filePath: `${suggestedName}-steam-build.zip` };
+  return { ok: true, filePath: fileName || `${suggestedName}-steam-build.zip` };
 }
 
 export async function exportSteamPackageToDisk(

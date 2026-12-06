@@ -16,6 +16,7 @@ import {
   CheckCircle2,
   Download,
   Film,
+  Globe,
   Maximize2,
   Monitor,
   Package,
@@ -59,8 +60,11 @@ import { buildSteamExportPayload, buildSteamZipPackage, makeIconPng, makeLetterI
 import {
   exportPersonalLauncherToDisk,
   exportSteamPackageToDisk,
+  exportZipArchive,
   fetchSteamStatus,
 } from '../utils/ipcBridge';
+import { buildWebGame, webBuildZip } from '../utils/webExport';
+import qrcode from 'qrcode-generator';
 import { audioEngine } from '../utils/audioEngine';
 import { validateProject } from '../utils/projectValidation';
 import {
@@ -200,6 +204,8 @@ export const PlaytestPlayer: React.FC<PlaytestPlayerProps> = ({
   const [steamStatus, setSteamStatus] = useState<SteamStatus | null>(null);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState<boolean>(false);
+  const [webCompress, setWebCompress] = useState<boolean>(true);
+  const [phonePreview, setPhonePreview] = useState<{ urls: string[]; svg: string } | null>(null);
 
   const [showSettingsModal, setShowSettingsModal] = useState<boolean>(false);
   const [aboutModalText, setAboutModalText] = useState<string | null>(null);
@@ -1080,6 +1086,68 @@ export const PlaytestPlayer: React.FC<PlaytestPlayerProps> = ({
       setIsExporting(false);
     }
   };
+
+  const releaseProject = (): GameProject => ({
+    ...project,
+    buildVersion,
+    steamAppId: steamAppId || '480',
+    steamDepotId: steamDepotId || '481',
+  });
+  const mb = (n: number) => (n / (1024 * 1024)).toFixed(1);
+
+  /** Web / PWA zip: itch.io ("HTML" project) or any website. */
+  const handleExportWeb = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    try {
+      const build = await buildWebGame(releaseProject(), t, { compressImages: webCompress });
+      const res = await exportZipArchive(
+        webBuildZip(build),
+        build.slug,
+        `${build.slug}-web.zip`,
+        tl('Сохранить игру для сайта (.zip)', 'Save the web game (.zip)'),
+      );
+      if (res.ok) {
+        const img = build.images.converted
+          ? ` · ${tl('картинки', 'images')} ${mb(build.images.before)} → ${mb(build.images.after)} MB`
+          : '';
+        setExportStatus(`${tl('Игра для сайта сохранена', 'Web game saved')}: ${res.filePath} (${mb(build.htmlBytes)} MB${img})`);
+        setTimeout(() => setExportStatus(null), 10000);
+      } else if (res.error) setExportStatus(res.error);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  /** Serves the web build on the local network and shows a QR code for the phone camera. */
+  const handlePhonePreview = async () => {
+    if (isExporting) return;
+    const api = window.indieForgeAPI;
+    if (!api?.startPhonePreview) {
+      setExportStatus(tl('Проверка на телефоне работает в установленном редакторе.', 'Phone preview works in the installed editor.'));
+      return;
+    }
+    setIsExporting(true);
+    try {
+      const build = await buildWebGame(releaseProject(), t, { compressImages: webCompress });
+      const res = await api.startPhonePreview({ files: build.files });
+      if (!res.ok || !res.urls?.length) {
+        setExportStatus(res.error || tl('Не удалось запустить проверку на телефоне', 'Could not start the phone preview'));
+        return;
+      }
+      const qr = qrcode(0, 'M');
+      qr.addData(res.urls[0]);
+      qr.make();
+      setPhonePreview({ urls: res.urls, svg: qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }) });
+    } finally {
+      setIsExporting(false);
+    }
+  };
+  const stopPhonePreview = async () => {
+    setPhonePreview(null);
+    await window.indieForgeAPI?.stopPhonePreview?.();
+  };
+  useEffect(() => () => { void window.indieForgeAPI?.stopPhonePreview?.(); }, []);
 
   const handleExportPersonalPc = async () => {
     if (isExporting) return;
@@ -2447,6 +2515,41 @@ export const PlaytestPlayer: React.FC<PlaytestPlayerProps> = ({
             </button>
           </div>
 
+          <div className="border-t border-[#242d3d] pt-3 space-y-2" data-web-release>
+            <div className="text-[11px] font-bold text-[#fee761] flex items-center gap-1.5">
+              <Globe className="h-3.5 w-3.5" />
+              {tl('Сайт, itch.io и телефоны', 'Website, itch.io and phones')}
+            </div>
+            <p className="text-[11px] leading-relaxed text-slate-400">
+              {tl(
+                'Игра для любого браузера: загрузите zip на itch.io (проект типа HTML) или на свой сайт. На телефоне её можно добавить на главный экран, после первого запуска она работает без интернета.',
+                'A game for any browser: upload the zip to itch.io (an HTML project) or to your website. On a phone it can be added to the home screen and works offline after the first start.',
+              )}
+            </p>
+            <label className="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer">
+              <input type="checkbox" data-web-compress checked={webCompress} onChange={(e) => setWebCompress(e.target.checked)} />
+              {tl('Сжать картинки (WebP) — игра грузится быстрее', 'Compress images (WebP) — the game loads faster')}
+            </label>
+            <button
+              data-export-web
+              onClick={handleExportWeb}
+              disabled={isExporting}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-[#fee761]/50 bg-[#feae34]/15 px-4 py-2.5 text-xs font-bold text-white hover:bg-[#feae34]/30 disabled:opacity-60 cursor-pointer"
+            >
+              <Download className="h-4 w-4 text-[#fee761]" />
+              {isExporting ? '...' : tl('Скачать zip для сайта / itch.io', 'Download zip for a website / itch.io')}
+            </button>
+            <button
+              data-phone-preview
+              onClick={handlePhonePreview}
+              disabled={isExporting}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-[#242d3d] bg-[#161c2a] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#1f2738] disabled:opacity-60 cursor-pointer"
+            >
+              <Smartphone className="h-4 w-4 text-[#2ce8f5]" />
+              {tl('Проверить на своём телефоне', 'Test on my phone')}
+            </button>
+          </div>
+
           {exportStatus && (
             <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-3 py-2 text-[11px] text-emerald-200">
               {exportStatus}
@@ -2454,6 +2557,37 @@ export const PlaytestPlayer: React.FC<PlaytestPlayerProps> = ({
           )}
         </section>
       </aside>
+      {phonePreview && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70" data-phone-preview-modal onClick={stopPhonePreview}>
+          <div className="w-[360px] rounded-2xl border border-[#242d3d] bg-[#0f141f] p-5 space-y-3 text-center" onClick={(e) => e.stopPropagation()}>
+            <div className="text-sm font-bold text-white flex items-center justify-center gap-2">
+              <Smartphone className="h-4 w-4 text-[#2ce8f5]" />
+              {tl('Наведите камеру телефона', 'Point your phone camera here')}
+            </div>
+            <div className="mx-auto w-[220px] rounded-xl bg-white p-2" dangerouslySetInnerHTML={{ __html: phonePreview.svg }} />
+            <div className="font-mono text-[13px] text-[#2ce8f5] select-all" data-phone-preview-url>{phonePreview.urls[0]}</div>
+            {phonePreview.urls.length > 1 && (
+              <div className="text-[10px] text-slate-500">
+                {tl('Не открывается? Попробуйте', 'Not opening? Try')}: {phonePreview.urls.slice(1).join(', ')}
+              </div>
+            )}
+            <p className="text-[11px] leading-relaxed text-slate-400 text-left">
+              {tl(
+                'Телефон и компьютер должны быть в одной сети Wi-Fi. Если Windows спросит про брандмауэр, разрешите доступ в частных сетях. После изменений в игре нажмите «Обновить» и перезагрузите страницу на телефоне.',
+                'The phone and this computer must be on the same Wi-Fi. If Windows asks about the firewall, allow access on private networks. After changing the game press "Refresh" and reload the page on the phone.',
+              )}
+            </p>
+            <div className="flex gap-2">
+              <button onClick={handlePhonePreview} className="flex-1 rounded-xl border border-[#242d3d] bg-[#161c2a] px-3 py-2 text-xs font-bold text-white hover:bg-[#1f2738] cursor-pointer">
+                {tl('Обновить', 'Refresh')}
+              </button>
+              <button data-phone-preview-stop onClick={stopPhonePreview} className="flex-1 rounded-xl bg-[#e43b44] px-3 py-2 text-xs font-bold text-white hover:brightness-110 cursor-pointer">
+                {tl('Остановить', 'Stop')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

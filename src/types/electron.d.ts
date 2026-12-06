@@ -73,7 +73,9 @@ export interface IndieForgeAPI {
   saveProject: (payload: { json: string; suggestedName?: string; currentPath?: string | null }) => Promise<SaveResult>;
   openProject: () => Promise<OpenResult>;
   exportHtmlGame: (payload: { html: string; suggestedName?: string }) => Promise<SaveResult>;
-  exportZipPackage: (payload: { bytes: Uint8Array; suggestedName?: string }) => Promise<SaveResult>;
+  exportZipPackage: (payload: { bytes: Uint8Array; suggestedName?: string; fileName?: string; title?: string }) => Promise<SaveResult>;
+  startPhonePreview?: (payload: { files: { path: string; content: string | Uint8Array; type: string }[] }) => Promise<{ ok: boolean; urls?: string[]; port?: number; error?: string }>;
+  stopPhonePreview?: () => Promise<{ ok: true }>;
   exportSteamPackage: (payload: SteamPackagePayload) => Promise<SteamExportResult>;
   exportLocalLauncher: (payload: SteamPackagePayload) => Promise<SteamExportResult>;
   pickImage: () => Promise<ImagePickResult>;

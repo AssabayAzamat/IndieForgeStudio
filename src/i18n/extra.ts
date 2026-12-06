@@ -509,7 +509,6 @@ const ROWS: Row[] = [
   ['(not the editor language)', '（不是编辑器语言）', '（エディターの言語ではありません）', '(편집기 언어 아님)'],
   ['— advanced, click to open', '— 高级，点击展开', '— 上級者向け、クリックで開く', '— 고급, 클릭해서 열기'],
   ['Playtest', '试玩', 'テストプレイ', '테스트 플레이'],
-  ['Release: .exe & Steam', '发布：.exe 与 Steam', 'リリース：.exe と Steam', '출시: .exe 및 Steam'],
   ['Ready example — easy start', '现成示例——轻松上手', 'サンプル付き — かんたんスタート', '예제로 시작 — 쉬운 시작'],
   ['Story with choices', '带选择的故事', '選択肢のある物語', '선택지가 있는 이야기'],
   ['3 backgrounds, 2 characters, a choice that changes the ending, 2 endings', '3 个背景、2 个角色、影响结局的选择、2 个结局', '背景 3 つ、キャラ 2 人、結末を変える選択肢、エンディング 2 つ', '배경 3개, 캐릭터 2명, 결말을 바꾸는 선택, 엔딩 2개'],
@@ -779,6 +778,23 @@ const ROWS: Row[] = [
   ['On-screen d-pad on the map', '地图上的屏幕方向键', 'マップに画面上の十字キー', '맵에 화면 방향키 표시'],
   ['D-pad side', '方向键位置', '十字キーの位置', '방향키 위치'],
   ['Players can also tap a tile on the map and the hero walks there. To preview on a phone: Playtest → “9:16 Mobile”.', '玩家也可以点击地图上的格子，主角会自动走过去。在手机上预览：“测试游戏” → “9:16 手机”。', 'マップのマスをタップすると主人公がそこまで歩きます。スマホ表示の確認：「テストプレイ」→「9:16 スマホ」。', '맵의 칸을 탭하면 주인공이 그곳까지 걸어갑니다. 휴대폰 미리보기: "테스트 플레이" → "9:16 휴대폰".'],
+  // ── Object Workshop ──
+  ['Release: PC, Steam, Web', '发布：PC、Steam、Web', 'リリース：PC・Steam・Web', '출시: PC, Steam, 웹'],
+  ['Web game saved', '网页版游戏已保存', 'Web版ゲームを保存しました', '웹 게임을 저장했습니다'],
+  ['images', '图片', '画像', '이미지'],
+  ['Save the web game (.zip)', '保存网页版游戏 (.zip)', 'Web版ゲームを保存 (.zip)', '웹 게임 저장 (.zip)'],
+  ['Phone preview works in the installed editor.', '手机预览仅在已安装的编辑器中可用。', 'スマホでの確認はインストール版エディターで使えます。', '휴대폰 미리보기는 설치된 에디터에서 사용할 수 있습니다.'],
+  ['Could not start the phone preview', '无法启动手机预览', 'スマホでの確認を開始できませんでした', '휴대폰 미리보기를 시작할 수 없습니다'],
+  ['Website, itch.io and phones', '网站、itch.io 和手机', 'Webサイト・itch.io・スマホ', '웹사이트, itch.io, 휴대폰'],
+  ['A game for any browser: upload the zip to itch.io (an HTML project) or to your website. On a phone it can be added to the home screen and works offline after the first start.', '可在任何浏览器中运行的游戏：将 zip 上传到 itch.io（HTML 类型项目）或你的网站。在手机上可以添加到主屏幕，首次启动后无需联网即可游玩。', 'どのブラウザでも遊べるゲーム：zip を itch.io（HTML プロジェクト）や自分のサイトにアップロードします。スマホではホーム画面に追加でき、初回起動後はオフラインでも遊べます。', '어떤 브라우저에서도 실행되는 게임: zip을 itch.io(HTML 프로젝트)나 내 웹사이트에 올리세요. 휴대폰에서는 홈 화면에 추가할 수 있고, 처음 실행한 뒤에는 인터넷 없이도 작동합니다.'],
+  ['Compress images (WebP) — the game loads faster', '压缩图片 (WebP)——游戏加载更快', '画像を圧縮 (WebP) — 読み込みが速くなります', '이미지 압축 (WebP) — 게임이 더 빨리 로드됩니다'],
+  ['Download zip for a website / itch.io', '下载网站 / itch.io 用 zip', 'サイト / itch.io 用 zip をダウンロード', '웹사이트 / itch.io용 zip 다운로드'],
+  ['Test on my phone', '在我的手机上测试', '自分のスマホで確認', '내 휴대폰에서 테스트'],
+  ['Point your phone camera here', '用手机相机扫描这里', 'スマホのカメラをここに向けてください', '휴대폰 카메라를 여기에 비추세요'],
+  ['Not opening? Try', '打不开？试试', '開かない場合は', '열리지 않나요? 다음을 시도하세요'],
+  ['The phone and this computer must be on the same Wi-Fi. If Windows asks about the firewall, allow access on private networks. After changing the game press "Refresh" and reload the page on the phone.', '手机和这台电脑必须连接同一个 Wi-Fi。如果 Windows 询问防火墙，请允许在专用网络中访问。修改游戏后点击“刷新”，并在手机上重新加载页面。', 'スマホとこのパソコンは同じ Wi-Fi に接続してください。Windows からファイアウォールについて聞かれたら、プライベートネットワークでのアクセスを許可してください。ゲームを変更したら「更新」を押し、スマホでページを再読み込みしてください。', '휴대폰과 이 컴퓨터는 같은 Wi-Fi에 연결되어 있어야 합니다. Windows가 방화벽에 대해 물으면 개인 네트워크에서 액세스를 허용하세요. 게임을 수정한 후 "새로 고침"을 누르고 휴대폰에서 페이지를 다시 불러오세요.'],
+  ['Refresh', '刷新', '更新', '새로 고침'],
+  ['Stop', '停止', '停止', '중지'],
 ];
 
 const DICT: Record<'zh' | 'ja' | 'ko', Dict> = { zh: {}, ja: {}, ko: {} };

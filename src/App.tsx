@@ -506,7 +506,7 @@ export function App() {
       items: [
         { id: 'localization', label: t.navLocalization, icon: <Globe className="h-4 w-4" /> },
         { id: 'playtest', label: tl('Тест игры', 'Playtest'), icon: <Gamepad2 className="h-4 w-4" /> },
-        { id: 'release', label: tl('Выпуск: .exe и Steam', 'Release: .exe & Steam'), icon: <Package className="h-4 w-4" /> },
+        { id: 'release', label: tl('Выпуск: ПК, Steam, Web', 'Release: PC, Steam, Web'), icon: <Package className="h-4 w-4" /> },
       ],
     },
   ];

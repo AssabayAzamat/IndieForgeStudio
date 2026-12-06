@@ -181,3 +181,32 @@ for (const template of ['story', 'quest']) {
     step('game title reached');
   });
 }
+
+test('editor: "Test on my phone" serves the web game on the local network', async () => {
+  const { app, win } = await launchEditor(tmp('ud'));
+  editor = app;
+  await win.evaluate(() => { localStorage.setItem('indieforge_ui_lang_v1', 'en'); location.reload(); });
+  await win.waitForSelector('nav button', { timeout: 60_000 });
+  const errors = watchErrors(win);
+  await win.evaluate(() => { window.confirm = () => true; });
+  await win.locator('button[title="New Project"]').click();
+  await win.locator('[data-template=story]').click();
+  await win.waitForTimeout(1500);
+  await nav(win, 'Release');
+  await win.locator('[data-phone-preview]').click();
+  const url = (await win.locator('[data-phone-preview-url]').textContent({ timeout: 60_000 }))!.trim();
+  expect(url).toMatch(/^http:\/\/[\d.]+:\d+\/$/);
+  await expect(win.locator('[data-phone-preview-modal] .bg-white svg')).toBeVisible();
+  // What the phone gets: the game page, its manifest and the offline worker. (127.0.0.1: CI machines may have no Wi-Fi route.)
+  const local = url.replace(/\/\/[\d.]+:/, '//127.0.0.1:');
+  const page = await fetch(local).then((r) => r.text());
+  expect(page).toContain('id="stage"');
+  expect(page).toContain('manifest.webmanifest');
+  expect((await fetch(local + 'manifest.webmanifest')).status).toBe(200);
+  expect((await fetch(local + 'sw.js')).status).toBe(200);
+  expect((await fetch(local + '../../etc/passwd')).status).toBe(404);
+  await win.locator('[data-phone-preview-stop]').click();
+  await expect(win.locator('[data-phone-preview-modal]')).toBeHidden();
+  await expect.poll(() => fetch(local).then(() => 'up', () => 'down'), { timeout: 10_000 }).toBe('down');
+  expect(errors, 'editor console errors').toEqual([]);
+});
