@@ -26,11 +26,14 @@ function packagedEditor(): string | null {
 async function launchEditor(userData: string) {
   const exe = packagedEditor();
   const linux = process.platform === 'linux' ? ['--no-sandbox'] : [];
+  console.log('[editor]', exe || 'sources: ' + ROOT);
   const app = await electron.launch({
     ...(exe ? { executablePath: exe, args: linux } : { args: [ROOT, ...linux] }),
-    env: { ...process.env, INDIEFORGE_USER_DATA: userData, VITE_DEV_SERVER_URL: '' },
+    env: { ...process.env, INDIEFORGE_USER_DATA: userData, VITE_DEV_SERVER_URL: '', ELECTRON_ENABLE_LOGGING: '1' },
+    timeout: 90_000,
   });
-  const win = await app.firstWindow();
+  pipeOutput(app, 'editor');
+  const win = await app.firstWindow({ timeout: 90_000 });
   await win.waitForSelector('nav button', { timeout: 60_000 });
   return { app, win };
 }
@@ -67,6 +70,27 @@ function gameExecutable(gameDir: string): string | null {
   return bin ? path.join(gameDir, bin) : null;
 }
 
+/** Electron's own stdout/stderr go to the test log: the first thing to read when a launch hangs on CI. */
+function pipeOutput(app: ElectronApplication, tag: string) {
+  const proc = app.process();
+  proc.stdout?.on('data', (d) => process.stdout.write(`[${tag}] ${d}`));
+  proc.stderr?.on('data', (d) => process.stdout.write(`[${tag}:err] ${d}`));
+}
+
+/** Folder tree (3 levels) for failure reports. */
+function listTree(dir: string, depth = 3, pre = ''): string {
+  const NL = String.fromCharCode(10);
+  if (!fs.existsSync(dir)) return pre + '(missing)' + NL;
+  let out = '';
+  for (const n of fs.readdirSync(dir)) {
+    const f = path.join(dir, n);
+    const isDir = fs.statSync(f).isDirectory();
+    out += pre + n + (isDir ? '/' : '') + NL;
+    if (isDir && depth > 1) out += listTree(f, depth - 1, pre + '  ');
+  }
+  return out;
+}
+
 let editor: ElectronApplication | undefined;
 test.afterEach(async () => { await editor?.close().catch(() => {}); editor = undefined; });
 
@@ -93,29 +117,53 @@ for (const template of ['story', 'quest']) {
     await nav(win, 'Release');
     await win.locator('[data-export-personal]').click();
 
-    // The exported folder contains resources/app/main.js once the copy is finished.
+    // The game is ready once its app folder has main.js: <game>/resources/app on Windows / Linux,
+    // <game>/<slug>.app/Contents/Resources/app on macOS.
     let appDir = '';
-    await expect.poll(() => {
-      const sub = fs.readdirSync(outDir).find((n) => fs.existsSync(path.join(outDir, n, 'resources', 'app', 'main.js')));
-      appDir = sub ? path.join(outDir, sub, 'resources', 'app') : '';
-      return !!appDir && !!fs.readdirSync(path.join(outDir, sub!)).length;
-    }, { timeout: 180_000, intervals: [2000] }).toBe(true);
+    let gameDir = '';
+    const findApp = () => {
+      for (const sub of fs.readdirSync(outDir)) {
+        const dir = path.join(outDir, sub);
+        const bundle = fs.readdirSync(dir).find((n) => n.endsWith('.app'));
+        const candidate = bundle ? path.join(dir, bundle, 'Contents', 'Resources', 'app') : path.join(dir, 'resources', 'app');
+        if (fs.existsSync(path.join(candidate, 'main.js')) && fs.existsSync(path.join(candidate, 'index.html'))) {
+          appDir = candidate;
+          gameDir = dir;
+          return true;
+        }
+      }
+      return false;
+    };
+    try {
+      await expect.poll(findApp, { timeout: 180_000, intervals: [2000] }).toBe(true);
+    } catch (e) {
+      await test.info().attach('editor-after-export', { body: await win.screenshot(), contentType: 'image/png' });
+      const NL = String.fromCharCode(10);
+      const status = await win.evaluate(() => {
+        const nl = String.fromCharCode(10);
+        return document.body.innerText.split(nl).filter((l) => /saved|error|exe|failed|сохран|ошиб/i.test(l)).slice(-8).join(nl);
+      });
+      console.log('[export status]' + NL + status + NL + '[export folder]' + NL + listTree(outDir));
+      throw e;
+    }
     await win.waitForTimeout(3000); // let the copy settle
     expect(errors, 'editor console errors').toEqual([]);
     await app.close();
     editor = undefined;
 
     // Start the exported game exactly as a player would (its own executable) and check its title screen.
-    const gameDir = path.resolve(appDir, '..', '..');
     const exe = gameExecutable(gameDir);
     expect(exe, 'exported folder has a game executable: ' + fs.readdirSync(gameDir).join(', ')).toBeTruthy();
+    console.log('[game]', exe);
     const game = await electron.launch({
+      timeout: 90_000,
       executablePath: exe!,
       args: process.platform === 'linux' ? ['--no-sandbox'] : [],
       env: { ...process.env, INDIEFORGE_USER_DATA: tmp('game-ud') },
     });
     editor = game;
-    const gw = await game.firstWindow();
+    pipeOutput(game, 'game');
+    const gw = await game.firstWindow({ timeout: 90_000 });
     const gameErrors = watchErrors(gw);
     await gw.waitForSelector('[data-act=new_game], [data-act=start]', { timeout: 60_000 });
     await gw.locator('[data-act=new_game], [data-act=start]').first().click();

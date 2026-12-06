@@ -18,15 +18,16 @@ export function createVnKit() {
   /** Stage-height % of a character placed in a scene at scale 1.0. */
   const PLACED_H = 52;
 
+  // 'IF …' families are the embedded open-licence fallbacks (utils/webFonts.ts) for systems without the named fonts.
   const FONTS: Record<string, string> = {
-    sans: "'Segoe UI', system-ui, -apple-system, sans-serif",
-    rounded: "'Nunito', 'Segoe UI Rounded', 'Arial Rounded MT Bold', 'Segoe UI', sans-serif",
-    serif: "Georgia, 'Times New Roman', serif",
-    elegant: "'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif",
-    hand: "'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive",
-    mono: "'Cascadia Mono', Consolas, 'Courier New', monospace",
-    impact: "Impact, 'Arial Black', 'Segoe UI Black', sans-serif",
-    pixel: "'Lucida Console', 'Courier New', monospace",
+    sans: "'Segoe UI', system-ui, -apple-system, Roboto, sans-serif",
+    rounded: "'Nunito', 'IF Nunito', 'Segoe UI Rounded', 'Arial Rounded MT Bold', 'Segoe UI', sans-serif",
+    serif: "Georgia, 'Times New Roman', 'Noto Serif', serif",
+    elegant: "'Palatino Linotype', 'Book Antiqua', Palatino, 'IF EB Garamond', Georgia, serif",
+    hand: "'Segoe Print', 'Chalkboard SE', 'IF Caveat', 'Comic Sans MS', cursive",
+    mono: "'Cascadia Mono', Consolas, Menlo, 'Courier New', monospace",
+    impact: "Impact, 'IF Oswald', 'Arial Black', 'Segoe UI Black', sans-serif",
+    pixel: "'IF Pixelify Sans', 'Lucida Console', 'Courier New', monospace",
   };
   const font = (k: any) => (typeof k === 'string' && k.startsWith('cf_') ? `'${k}', ${FONTS.sans}` : FONTS[k] || FONTS.sans);
 

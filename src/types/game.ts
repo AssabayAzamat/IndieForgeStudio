@@ -743,6 +743,12 @@ export interface GameUISettings {
   customFonts?: CustomFont[];
   /** In-game windows (history, saves, settings, pause) take the main-menu look. */
   windowsLikeMenu?: boolean;
+  /** Phones/tablets: 'landscape' (default) asks to turn the device and locks landscape in full screen; 'any' plays letterboxed in portrait too. */
+  mobileOrientation?: 'landscape' | 'any';
+  /** Phones/tablets: on-screen d-pad on RPG maps. Default on. */
+  touchPad?: boolean;
+  /** Which side the d-pad sits on. Default right. */
+  touchPadSide?: 'left' | 'right';
   /** 'frame' = the uploaded textbox picture IS the box (stretched, no fill/border); 'cover' = picture inside the styled box. */
   dialogueBgImageMode?: 'cover' | 'frame';
   /** Picture for the speaker's name plate (stretched). */

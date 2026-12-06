@@ -26,5 +26,7 @@ export default defineConfig({
     { name: 'iphone-15', use: { ...devices['iPhone 15'] } },
     { name: 'ipad', use: { ...devices['iPad (gen 7)'] } },
     { name: 'android-pixel', use: { ...devices['Pixel 7'] } },
+    { name: 'iphone-se-landscape', use: { ...devices['iPhone SE (3rd gen) landscape'] } },
+    { name: 'android-landscape', use: { ...devices['Pixel 7 landscape'] } },
   ],
 });

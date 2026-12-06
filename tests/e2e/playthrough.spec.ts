@@ -16,6 +16,9 @@ async function openGame(page: Page, html: string) {
   await page.route(GAME_URL, (route) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html }));
   await page.goto(GAME_URL);
   await page.waitForSelector('#stage');
+  // Portrait phone + landscape game: the "turn your phone" screen comes first; tests play on via "Play like this".
+  const skip = page.locator('[data-act=rotate-dismiss]');
+  if (await skip.isVisible()) await skip.tap();
 }
 
 const NEW_GAME = '[data-act=new_game], [data-act=start]';
@@ -95,7 +98,7 @@ function pathToNextTarget(page: Page, done: string[]) {
   }, done);
 }
 
-async function playToEnd(page: Page, maxSteps = 60): Promise<string[]> {
+async function playToEnd(page: Page, touch: boolean, maxSteps = 60): Promise<string[]> {
   const seen: string[] = [];
   const talked: string[] = [];
   if ((await page.locator('[data-act=cw-ok]').count()) > 0) await page.locator('[data-act=cw-ok]').click();
@@ -127,7 +130,12 @@ async function playToEnd(page: Page, maxSteps = 60): Promise<string[]> {
         const route = isMap ? await pathToNextTarget(page, talked) : null;
         if (route) {
           talked.push(route.visit);
-          for (const key of route.keys) { await page.keyboard.press(key); await page.waitForTimeout(60); }
+          // Phones walk with the on-screen d-pad only (no keyboard there); desktops with the arrow keys.
+          for (const key of route.keys) {
+            if (touch) await page.locator(`[data-pad=${key.replace('Arrow', '').toLowerCase()}]`).tap();
+            else await page.keyboard.press(key);
+            await page.waitForTimeout(60);
+          }
         } else if (isMap) {
           return seen; // nowhere left to go: the test fails with the step list
         } else {
@@ -141,7 +149,7 @@ async function playToEnd(page: Page, maxSteps = 60): Promise<string[]> {
 }
 
 for (const template of ['story', 'quest']) {
-  test(`template "${template}" plays to an ending`, async ({ page }, info) => {
+  test(`template "${template}" plays to an ending`, async ({ page, hasTouch }, info) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
     page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
@@ -151,7 +159,7 @@ for (const template of ['story', 'quest']) {
     await openGame(page, html);
     await info.attach('title', { body: await page.screenshot(), contentType: 'image/png' });
 
-    const steps = await playToEnd(page);
+    const steps = await playToEnd(page, !!hasTouch);
     await info.attach('ending', { body: await page.screenshot(), contentType: 'image/png' });
 
     expect(steps.at(-1), 'reached an ending; steps: ' + steps.join(' → ')).toBe('end');
@@ -176,13 +184,41 @@ test('save survives a reload', async ({ page }) => {
   expect(before, 'the game had a current step before saving').toBeTruthy();
 });
 
-test('RPG map shows on-screen controls on touch screens', async ({ page, isMobile }) => {
-  test.skip(!isMobile, 'touch-only check');
-  // Known gap, fixed in stage 1 of docs/cross-platform-plan.md: no virtual d-pad yet, the map needs a keyboard.
-  // When the d-pad lands this test starts passing and Playwright reports it — then remove test.fail().
-  test.fail();
+test('RPG map: d-pad on touch screens only, tap / click a tile to walk there', async ({ page, hasTouch }) => {
   const html = await buildGame(page, 'quest', 'en');
   await openGame(page, html);
   await startNewGame(page);
-  await expect(page.locator('[data-touch-pad]')).toBeVisible({ timeout: 3000 });
+  const pad = page.locator('[data-touch-pad]');
+  if (hasTouch) await expect(pad).toBeVisible();
+  else await expect(pad).toBeHidden();
+
+  const pos = () => page.evaluate(() => { const p = (0, eval)('state').player; return p.x + ',' + p.y; });
+  const start = await pos();
+  if (hasTouch) {
+    await page.locator('[data-pad=down]').tap();
+    await expect.poll(pos).not.toBe(start);
+  }
+  // Walk to a free tile two cells right of the hero by tapping it.
+  const from = await page.evaluate(() => (0, eval)('state').player);
+  const target = page.locator(`[data-tx="${from.x + 2}"][data-ty="${from.y}"]`);
+  if (hasTouch) await target.tap(); else await target.click();
+  await expect.poll(pos, { timeout: 4000 }).toBe(`${from.x + 2},${from.y}`);
+});
+
+test('portrait phone: "turn your phone" screen for landscape games', async ({ page, hasTouch, viewport }) => {
+  const portrait = !!viewport && viewport.height > viewport.width;
+  const html = await buildGame(page, 'story', 'en');
+  await page.route(GAME_URL, (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
+  await page.goto(GAME_URL);
+  await page.waitForSelector('#stage');
+  const rotate = page.locator('[data-rotate]');
+  if (hasTouch && portrait) {
+    await expect(rotate).toBeVisible();
+    await expect(rotate).toContainText('Turn your phone');
+    await page.locator('[data-act=rotate-dismiss]').tap();
+    await expect(rotate).toBeHidden();
+    await page.locator(NEW_GAME).first().tap();
+  } else {
+    await expect(rotate).toBeHidden();
+  }
 });

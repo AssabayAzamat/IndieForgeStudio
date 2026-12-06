@@ -771,6 +771,14 @@ const ROWS: Row[] = [
   ['if endings found…', '如果已达成结局数…', '見つけたエンディング数が…', '발견한 엔딩 수가…'],
   ['if', '如果', 'もし', '만약'],
   ['Kept across playthroughs: "New game" does not reset it and all saves share it (e.g. "act 1 finished"). Main-menu buttons can depend on it.', '跨周目保留：“新游戏”不会重置，所有存档共享（例如“第一幕已完成”）。主菜单按钮可以依据它显示。', '周回をまたいで保持：「ニューゲーム」でリセットされず、全セーブで共有（例「第1幕クリア」）。メインメニューのボタンの表示条件に使えます。', '회차를 넘어 유지: "새 게임"으로 초기화되지 않고 모든 저장이 공유합니다 (예: "1막 완료"). 메인 메뉴 버튼 조건으로 쓸 수 있습니다.'],
+  // ── Object Workshop ──
+  ['Phones & tablets', '手机和平板', 'スマホ・タブレット', '휴대폰 및 태블릿'],
+  ['Screen orientation', '屏幕方向', '画面の向き', '화면 방향'],
+  ['Landscape only (asks to turn the phone)', '仅横屏（提示玩家旋转手机）', '横向きのみ（スマホを回すよう案内）', '가로 전용 (휴대폰을 돌리도록 안내)'],
+  ['Any (letterboxed in portrait)', '任意（竖屏时上下留黑边）', 'どちらでも（縦向きでは上下に帯）', '모두 (세로에서는 위아래 여백)'],
+  ['On-screen d-pad on the map', '地图上的屏幕方向键', 'マップに画面上の十字キー', '맵에 화면 방향키 표시'],
+  ['D-pad side', '方向键位置', '十字キーの位置', '방향키 위치'],
+  ['Players can also tap a tile on the map and the hero walks there. To preview on a phone: Playtest → “9:16 Mobile”.', '玩家也可以点击地图上的格子，主角会自动走过去。在手机上预览：“测试游戏” → “9:16 手机”。', 'マップのマスをタップすると主人公がそこまで歩きます。スマホ表示の確認：「テストプレイ」→「9:16 スマホ」。', '맵의 칸을 탭하면 주인공이 그곳까지 걸어갑니다. 휴대폰 미리보기: "테스트 플레이" → "9:16 휴대폰".'],
 ];
 
 const DICT: Record<'zh' | 'ja' | 'ko', Dict> = { zh: {}, ja: {}, ko: {} };

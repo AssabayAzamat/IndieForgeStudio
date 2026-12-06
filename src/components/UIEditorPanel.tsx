@@ -813,6 +813,45 @@ export const UIEditorPanel: React.FC<UIEditorPanelProps> = ({
                 onChange={(e) => updateUI({ showSpeakerTag: e.target.checked })}
               />
             </label>
+            <div data-mobile-settings="" className="space-y-2 rounded-xl border border-[#242d3d] bg-[#0b0f17] p-3">
+              <div className="text-white font-semibold">📱 {tl('Телефоны и планшеты', 'Phones & tablets')}</div>
+              <label className="flex items-center justify-between gap-2">
+                <span className="text-slate-200">{tl('Ориентация экрана', 'Screen orientation')}</span>
+                <select
+                  data-mobile-orientation=""
+                  value={ui.mobileOrientation || 'landscape'}
+                  onChange={(e) => updateUI({ mobileOrientation: e.target.value as 'landscape' | 'any' })}
+                  className="rounded-lg border border-[#242d3d] bg-[#101520] px-2 py-1 text-slate-200"
+                >
+                  <option value="landscape">{tl('Только альбомная (просит повернуть телефон)', 'Landscape only (asks to turn the phone)')}</option>
+                  <option value="any">{tl('Любая (в книжной — с полосами)', 'Any (letterboxed in portrait)')}</option>
+                </select>
+              </label>
+              {(project.genre === 'topdown-rpg' || project.plotNodes.some((n) => n.type === 'gameplay')) && (
+                <>
+                  <label className="flex items-center justify-between gap-2 cursor-pointer">
+                    <span className="text-slate-200">{tl('Экранный джойстик на карте', 'On-screen d-pad on the map')}</span>
+                    <input data-touch-pad-toggle="" type="checkbox" checked={ui.touchPad !== false} onChange={(e) => updateUI({ touchPad: e.target.checked })} />
+                  </label>
+                  {ui.touchPad !== false && (
+                    <label className="flex items-center justify-between gap-2">
+                      <span className="text-slate-200">{tl('Сторона джойстика', 'D-pad side')}</span>
+                      <select
+                        value={ui.touchPadSide || 'right'}
+                        onChange={(e) => updateUI({ touchPadSide: e.target.value as 'left' | 'right' })}
+                        className="rounded-lg border border-[#242d3d] bg-[#101520] px-2 py-1 text-slate-200"
+                      >
+                        <option value="right">{tl('Справа', 'Right')}</option>
+                        <option value="left">{tl('Слева', 'Left')}</option>
+                      </select>
+                    </label>
+                  )}
+                </>
+              )}
+              <p className="text-[10px] leading-relaxed text-slate-500">
+                {tl('На карте можно ходить и касанием клетки — герой сам дойдёт. Проверить вид на телефоне: «Тест игры» → «9:16 Телефон».', 'Players can also tap a tile on the map and the hero walks there. To preview on a phone: Playtest → “9:16 Mobile”.')}
+              </p>
+            </div>
             <label className="flex items-center justify-between rounded-xl border border-[#242d3d] bg-[#0b0f17] px-3 py-2.5 cursor-pointer">
               <span className="text-slate-200">{t.uiPauseEnabled}</span>
               <input

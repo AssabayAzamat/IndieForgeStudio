@@ -10,16 +10,17 @@ const TEMPLATES: Record<string, () => GameProject> = { story: createStoryTemplat
 
 declare global {
   interface Window {
-    __buildGame: (template: string, lang?: LanguageCode) => string;
+    __buildGame: (template: string, lang?: LanguageCode, ui?: Record<string, unknown>) => string;
     __harnessReady: boolean;
   }
 }
 
-window.__buildGame = (template, lang = 'en') => {
+window.__buildGame = (template, lang = 'en', ui) => {
   const make = TEMPLATES[template];
   if (!make) throw new Error('unknown template: ' + template);
   setUiLang(lang);
-  const project = { ...make(), gameLanguage: lang };
+  const base = make();
+  const project = { ...base, gameLanguage: lang, uiSettings: { ...(base.uiSettings || {}), ...(ui || {}) } } as GameProject;
   return buildStandaloneGameHtml(project, TRANSLATIONS[lang]);
 };
 window.__harnessReady = true;

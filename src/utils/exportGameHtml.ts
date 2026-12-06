@@ -11,6 +11,7 @@ import LOGIC_SRC from '../generated/logic.runtime.js.txt?raw';
 import { logicItemList, projectRules } from '../logic/project';
 import { characterSheet } from '../engine3d/sheets';
 import { createVnKit } from './vnKit';
+import { usedFontKeys, webFontCss } from './webFonts';
 import { goalMet, interpolateText } from './textVars';
 import { defaultGoalHint } from '../components/PlotNodeExtras';
 import { VN_GAME_LABELS } from './vnPresets';
@@ -371,21 +372,46 @@ export function buildStandaloneGameHtml(project: GameProject, uiT?: TranslationS
 <html lang="${gameLang}">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:;" />
   <title>${safeTitle}</title>
+  <style>${webFontCss(usedFontKeys(project.uiSettings as Record<string, unknown> | undefined))}</style>
   <style>
     * { box-sizing: border-box; }
+    button, input, select, textarea { font-family: inherit; }
     body {
       margin: 0; font-family: ${project.fontStyle === 'serif' ? 'Georgia, serif' : project.fontStyle === 'mono' ? 'monospace' : 'system-ui, -apple-system, sans-serif'};
       background: #000; color: #f8fafc;
-      height: 100vh; overflow: hidden; display: flex; align-items: center; justify-content: center;
-      user-select: none; -webkit-user-select: none;
+      height: 100vh; height: 100dvh; overflow: hidden; display: flex; align-items: center; justify-content: center;
+      user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation; overscroll-behavior: none;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     }
     .game-shell {
       position: relative; width: min(100vw, calc(100vh * 16 / 9)); overflow: hidden; background: #000;
+      width: min(calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right)), calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 16 / 9));
       contain: layout paint;
     }
+    /* ── phones & tablets ── */
+    #touch-pad { position: absolute; bottom: 4%; z-index: 60; width: min(30%, 34vh); aspect-ratio: 1; display: none; touch-action: none; opacity: .82; }
+    #touch-pad.on { display: block; }
+    #touch-pad.right { right: 3%; } #touch-pad.left { left: 3%; }
+    #touch-pad button { position: absolute; width: 36%; height: 36%; padding: 0; border-radius: 22%; background: rgba(15,23,42,.45); border: 2px solid rgba(255,255,255,.35); color: #fff; font-size: min(4.5vh, 22px); display: flex; align-items: center; justify-content: center; touch-action: none; }
+    #touch-pad button.held { background: rgba(0,153,219,.75); }
+    #touch-pad [data-pad=up] { left: 32%; top: 0; } #touch-pad [data-pad=down] { left: 32%; bottom: 0; }
+    #touch-pad [data-pad=left] { left: 0; top: 32%; } #touch-pad [data-pad=right] { right: 0; top: 32%; }
+    #rotate { position: fixed; inset: 0; z-index: 9999; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 32px; text-align: center; background: #05070d; color: #f8fafc; }
+    #rotate .ico { font-size: 64px; animation: rot-hint 2.2s ease-in-out infinite; }
+    @keyframes rot-hint { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+    #rotate h2 { margin: 0; font-size: 22px; }
+    #rotate button { font-size: 17px; padding: 14px 26px; border-radius: 14px; }
+    #rotate button.alt { font-size: 14px; padding: 10px 18px; }
+    @media (orientation: portrait) { html.touch.orient-land:not(.rot-skip) #rotate { display: flex; } }
+    html.touch .vnk-qm { gap: 1.2cqh; font-size: 2.6cqh; bottom: .4cqh; }
+    html.touch .vnk-qm span { opacity: .85; padding: 1.2cqh 1cqh; }
+    html.touch .vnk-cb, html.touch .vnk-mb { min-height: 44px; }
     .hud {
       position: absolute; top: 0; left: 0; right: 0; z-index: 45; pointer-events: none;
       display: flex; justify-content: space-between; align-items: flex-start;
@@ -490,12 +516,18 @@ export function buildStandaloneGameHtml(project: GameProject, uiT?: TranslationS
         <button class="alt" id="pause-btn" data-action="toggle-pause" title="Esc">☰</button>
       </div>
     </div>
-    <div style="position:relative"><div id="stage" class="stage"></div><div id="logic-host" style="position:absolute;inset:0;pointer-events:none;z-index:50"></div></div>
+    <div style="position:relative"><div id="stage" class="stage"></div><div id="logic-host" style="position:absolute;inset:0;pointer-events:none;z-index:50"></div>
+      <div id="touch-pad" data-touch-pad class="${project.uiSettings?.touchPadSide === 'left' ? 'left' : 'right'}" aria-hidden="true"><button data-pad="up">▲</button><button data-pad="left">◀</button><button data-pad="right">▶</button><button data-pad="down">▼</button></div>
+    </div>
   </div>
+  <div id="rotate" data-rotate><div class="ico">📱</div><h2 id="rotate-title"></h2><button data-act="rotate-fs" id="rotate-fs"></button><button class="alt" data-act="rotate-dismiss" id="rotate-skip"></button></div>
   ${project.scenes.some((s) => s.mapDimension === '3d') ? `<script>${ENGINE3D_SRC.replace(/<\/script/gi, '<\\/script')}</script>` : ''}
   ${logicOn ? `<script>${LOGIC_SRC.replace(/<\/script/gi, '<\\/script')}</script>` : ''}
   <script>
     const PROJECT = ${safeJson};
+    // Phones / tablets: a coarse primary pointer, or touch without a hovering mouse (touch laptops keep the PC layout).
+    const IS_TOUCH = !!window.matchMedia && (matchMedia('(pointer: coarse)').matches || (('ontouchstart' in window || navigator.maxTouchPoints > 0) && !matchMedia('(hover: hover)').matches));
+    const ORIENT_LAND = (PROJECT.uiSettings || {}).mobileOrientation !== 'any';
     let L = ${safeLabelsJson};
     const TILE_ART = ${JSON.stringify(buildTileArt())};
     (function injectArtCss() {
@@ -1368,14 +1400,8 @@ export function buildStandaloneGameHtml(project: GameProject, uiT?: TranslationS
       state.skip = false;
       advanceTo(ch.targetNodeId);
     }
-    function movePlayer(dx, dy) {
-      if (GENRE() !== 'topdown-rpg' || state.onTitle || state.paused || state.nodeId) return;
-      if (LOGIC && LOGIC.busy) return;
-      const scene = PROJECT.scenes.find(s => s.id === state.sceneId);
-      if (!scene) return;
-      const nx = state.player.x + dx, ny = state.player.y + dy;
-      state.face = { row: dx !== 0 ? 3 : dy < 0 ? 2 : 1, flip: dx < 0 };
-      if (nx < 0 || ny < 0 || nx >= scene.gridWidth || ny >= scene.gridHeight) { settleHero(); render(); return; }
+    /** Can the hero not step onto (nx, ny)? Walls, water, solid objects, raised ground — NPCs are checked separately. */
+    function cellBlocked(scene, nx, ny) {
       const idx = ny * scene.gridWidth + nx;
       const tile = scene.tiles[idx];
       const fgTile = scene.foregroundTiles?.[idx];
@@ -1391,7 +1417,19 @@ export function buildStandaloneGameHtml(project: GameProject, uiT?: TranslationS
       const blocked = solid3d || blockedElev || (scene.collisions && typeof scene.collisions[idx] === 'boolean'
         ? scene.collisions[idx]
         : (!isWalkableTile(tile) || (ct ? !ct.walkable : (fgTile ? !isWalkableTile(fgTile) : false))));
-      if (blocked) { render(); return; }
+      return blocked;
+    }
+    function movePlayer(dx, dy) {
+      if (GENRE() !== 'topdown-rpg' || state.onTitle || state.paused || state.nodeId) return;
+      if (LOGIC && LOGIC.busy) return;
+      const scene = PROJECT.scenes.find(s => s.id === state.sceneId);
+      if (!scene) return;
+      const nx = state.player.x + dx, ny = state.player.y + dy;
+      state.face = { row: dx !== 0 ? 3 : dy < 0 ? 2 : 1, flip: dx < 0 };
+      if (nx < 0 || ny < 0 || nx >= scene.gridWidth || ny >= scene.gridHeight) { settleHero(); render(); return; }
+      if (cellBlocked(scene, nx, ny)) { render(); return; }
+      const idx = ny * scene.gridWidth + nx;
+      const tile = scene.tiles[idx];
       const npc = scene.npcs.find(n => n.x === nx && n.y === ny);
       if (npc) { interactNpc(npc.id); return; }
       state.player = { x: nx, y: ny };
@@ -1818,10 +1856,19 @@ export function buildStandaloneGameHtml(project: GameProject, uiT?: TranslationS
         } else {
         const gw = displayScene.gridWidth, gh = displayScene.gridHeight;
         const stageEl = document.getElementById('stage');
-        const availW = (stageEl ? stageEl.clientWidth : 900) - 56, availH = (stageEl ? stageEl.clientHeight : 600) - 56;
+        const stageW = stageEl ? stageEl.clientWidth : 900;
+        // phones: keep the map clear of the on-screen d-pad by moving it to the other side
+        const padW = touchPadWanted() ? Math.min(stageW * 0.3, window.innerHeight * 0.34) : 0;
+        // the level / HP bar of the game logic sits at the bottom: keep the map above it
+        const hudEl = LOGIC ? document.querySelector('.ifl-hud') : null;
+        const hudH = hudEl && hudEl.offsetHeight ? hudEl.offsetHeight + 8 : (LOGIC ? 56 : 0);
+        const availW = stageW - 56 - padW, availH = (stageEl ? stageEl.clientHeight : 600) - 56 - hudH;
         const tpx = Math.max(12, Math.floor(Math.min(availW / gw, availH / gh)));
         const tsz = tpx + 'px';
-        html += '<div class="grid-wrap" style="grid-template-columns:repeat(' + gw + ',' + tsz + ');grid-template-rows:repeat(' + gh + ',' + tsz + ');">';
+        const padLeft = (PROJECT.uiSettings || {}).touchPadSide === 'left';
+        const mapLeft = padW ? 'left:' + Math.round(padLeft ? (stageW + padW) / 2 : (stageW - padW) / 2) + 'px;' : '';
+        const mapTop = hudH ? 'top:calc(50% - ' + Math.round(hudH / 2) + 'px);' : '';
+        html += '<div class="grid-wrap" style="' + mapLeft + mapTop + 'grid-template-columns:repeat(' + gw + ',' + tsz + ');grid-template-rows:repeat(' + gh + ',' + tsz + ');">';
         displayScene.tiles.forEach((tile, idx) => {
           const x = idx % displayScene.gridWidth, y = Math.floor(idx / displayScene.gridWidth);
           const fgVal = displayScene.foregroundTiles?.[idx] || null;
@@ -1847,7 +1894,7 @@ export function buildStandaloneGameHtml(project: GameProject, uiT?: TranslationS
             actorHtml = actorBox(spriteHtml(nChar, '100%', 0, false, '', attrs, 'position:relative;cursor:pointer;')
               || '<span ' + attrs + ' style="position:relative;cursor:pointer;background:#a78bfa;color:#0f172a;padding:2px 6px;border-radius:999px;font-size:10px;">' + esc(npc.label) + '</span>');
           }
-          html += '<div class="tile' + (TILE_ART[tile] ? ' t-' + tile : '') + '" style="background-color:' + (TILE_COLORS[tile] || '#265c42') + ';">'
+          html += '<div class="tile' + (TILE_ART[tile] ? ' t-' + tile : '') + '" data-tx="' + x + '" data-ty="' + y + '" style="background-color:' + (TILE_COLORS[tile] || '#265c42') + ';">'
             + fgHtml + gpMark(displayScene, x, y) + actorHtml
             + '</div>';
         });
@@ -1904,7 +1951,105 @@ export function buildStandaloneGameHtml(project: GameProject, uiT?: TranslationS
         if (!state.onTitle && logicScene !== state.sceneId) { logicScene = state.sceneId; const sid = state.sceneId; setTimeout(() => logicEmit('scene_entered', sid), 0); }
       }
       if (node && node.type !== 'cutscene') startTyping(node);
+      updateTouchUi();
     }
+    // ── phones & tablets: rotate prompt, d-pad, tap-to-move, audio unlock ──
+    if (IS_TOUCH) document.documentElement.classList.add('touch');
+    if (ORIENT_LAND) document.documentElement.classList.add('orient-land');
+    (function setupRotate() {
+      const t = document.getElementById('rotate-title'), f = document.getElementById('rotate-fs'), k = document.getElementById('rotate-skip');
+      if (t) t.textContent = gl5(GS_W.rotateTitle);
+      if (f) f.textContent = gl5(GS_W.rotateBtn);
+      if (k) k.textContent = gl5(GS_W.rotateSkip);
+      if (f) f.onclick = () => {
+        const el = document.documentElement;
+        const go = el.requestFullscreen ? el.requestFullscreen() : Promise.reject();
+        go.then(() => screen.orientation && screen.orientation.lock ? screen.orientation.lock('landscape') : null).catch(() => {});
+      };
+      if (k) k.onclick = () => document.documentElement.classList.add('rot-skip');
+    })();
+    function onMapFree() {
+      return GENRE() === 'topdown-rpg' && !state.onTitle && !state.paused && !state.nodeId && !state.overlay && !(LOGIC && LOGIC.busy);
+    }
+    function touchPadWanted() { return IS_TOUCH && GENRE() === 'topdown-rpg' && (PROJECT.uiSettings || {}).touchPad !== false; }
+    let padTimer = null, walkTimer = null;
+    function stopWalk() { clearInterval(walkTimer); walkTimer = null; }
+    function updateTouchUi() {
+      const pad = document.getElementById('touch-pad');
+      if (!pad) return;
+      const on = touchPadWanted() && onMapFree();
+      pad.classList.toggle('on', !!on);
+      if (!on) { clearInterval(padTimer); padTimer = null; }
+    }
+    (function setupPad() {
+      const pad = document.getElementById('touch-pad');
+      if (!pad) return;
+      const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+      const release = () => { clearInterval(padTimer); padTimer = null; pad.querySelectorAll('.held').forEach(b => b.classList.remove('held')); };
+      pad.addEventListener('pointerdown', (e) => {
+        const b = e.target.closest('[data-pad]');
+        if (!b) return;
+        e.preventDefault();
+        stopWalk(); release();
+        b.classList.add('held');
+        const d = DIRS[b.getAttribute('data-pad')];
+        movePlayer(d[0], d[1]);
+        padTimer = setInterval(() => { if (onMapFree()) movePlayer(d[0], d[1]); else release(); }, 170);
+      });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => pad.addEventListener(ev, release));
+      pad.addEventListener('contextmenu', (e) => e.preventDefault());
+    })();
+    /** Tap / click a tile: walk there along the shortest free path (an NPC on the way end-point is bumped, which starts the talk). */
+    function walkTo(tx, ty) {
+      const scene = PROJECT.scenes.find(s => s.id === state.sceneId);
+      if (!scene || !onMapFree()) return;
+      const W = scene.gridWidth, H = scene.gridHeight;
+      const target = scene.npcs.find(n => n.x === tx && n.y === ty);
+      if (!target && cellBlocked(scene, tx, ty)) return;
+      const sx = state.player.x, sy = state.player.y;
+      const prev = new Map([[sx + ',' + sy, null]]);
+      const queue = [[sx, sy]];
+      let found = null;
+      while (queue.length && !found) {
+        const [x, y] = queue.shift();
+        for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+          const nx = x + dx, ny = y + dy, id = nx + ',' + ny;
+          if (nx < 0 || ny < 0 || nx >= W || ny >= H || prev.has(id)) continue;
+          if (nx === tx && ny === ty) { prev.set(id, [x, y, dx, dy]); found = id; break; }
+          if (cellBlocked(scene, nx, ny) || scene.npcs.some(n => n.x === nx && n.y === ny)) continue;
+          prev.set(id, [x, y, dx, dy]);
+          queue.push([nx, ny]);
+        }
+      }
+      if (!found) return;
+      const steps = [];
+      for (let c = found; prev.get(c); ) { const p = prev.get(c); steps.unshift([p[2], p[3]]); c = p[0] + ',' + p[1]; }
+      stopWalk();
+      const sceneId = state.sceneId;
+      walkTimer = setInterval(() => {
+        const st = steps.shift();
+        if (!st || !onMapFree() || state.sceneId !== sceneId) { stopWalk(); return; }
+        const bx = state.player.x, by = state.player.y;
+        movePlayer(st[0], st[1]);
+        if (state.player.x === bx && state.player.y === by) stopWalk(); // bumped into something / started a talk
+      }, 150);
+    }
+    document.addEventListener('click', (e) => {
+      const el = e.target.closest && e.target.closest('[data-tx]');
+      if (!el || e.target.closest('[data-action],[data-act]')) return; // NPCs and buttons have their own handlers
+      walkTo(Number(el.getAttribute('data-tx')), Number(el.getAttribute('data-ty')));
+    });
+    window.addEventListener('keydown', (e) => { if (/^Arrow/.test(e.key)) stopWalk(); }, true);
+    // Mobile browsers start audio only after a touch, and keep playing in the background unless we pause it.
+    document.addEventListener('pointerdown', function unlockAudio() {
+      try { const ctx = getAudioCtx(); if (ctx && ctx.state === 'suspended') ctx.resume(); if (customAudio && !muted && customAudio.paused) customAudio.play().catch(() => {}); } catch {}
+    }, { passive: true });
+    document.addEventListener('visibilitychange', () => {
+      try {
+        if (document.hidden) { if (audioCtx) audioCtx.suspend(); if (customAudio) customAudio.pause(); if (window.__vnVoice) window.__vnVoice.pause(); }
+        else { if (audioCtx) audioCtx.resume(); if (customAudio && !muted) customAudio.play().catch(() => {}); }
+      } catch {}
+    });
     // ── display: fullscreen (F11 / Alt+Enter / settings) ──
     let isFs = false;
     function syncFs() {

@@ -12,6 +12,11 @@ test('screenshots', async ({ page }, info) => {
     await page.route(url, (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
     await page.goto(url);
     await page.waitForTimeout(1200);
+    const skip = page.locator('[data-act=rotate-dismiss]');
+    if (await skip.isVisible()) {
+      await page.screenshot({ path: info.outputPath(`${t}-rotate.png`) });
+      await skip.click();
+    }
     await page.screenshot({ path: info.outputPath(`${t}-title.png`) });
     await page.locator('[data-act=new_game], [data-act=start]').first().click();
     await page.waitForTimeout(1500);
