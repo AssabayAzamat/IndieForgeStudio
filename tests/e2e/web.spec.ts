@@ -80,11 +80,18 @@ test('web build: starts without internet after the first visit', async ({ page, 
 
 test('web build: big painted backgrounds are re-encoded to WebP, the game still shows them', async ({ page, context }) => {
   const build = await buildWeb(page, 'story', { compress: true, bigPhoto: true });
-  expect(build.images.converted).toBeGreaterThan(0);
-  expect(build.images.after).toBeLessThan(build.images.before * 0.6);
+  // The editor compresses in Chromium. Safari on macOS has no WebP encoder: there the images must stay as they were.
+  const canEncode = await page.evaluate(() => document.createElement('canvas').toDataURL('image/webp').startsWith('data:image/webp'));
   const html = Buffer.from(build.files.find((f) => f.path === 'index.html')!.base64, 'base64').toString('utf8');
-  expect(html).toContain('data:image/webp;base64,');
-  expect(html).not.toMatch(/data:image\/png;base64,[A-Za-z0-9+/]{200000}/);
+  if (canEncode) {
+    expect(build.images.converted).toBeGreaterThan(0);
+    expect(build.images.after).toBeLessThan(build.images.before * 0.6);
+    expect(html).toContain('data:image/webp;base64,');
+    expect(html).not.toMatch(/data:image\/png;base64,[A-Za-z0-9+/]{200000}/);
+  } else {
+    expect(build.images.converted).toBe(0);
+    expect(build.images.after).toBe(build.images.before);
+  }
   await serve(context, build);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -93,8 +100,8 @@ test('web build: big painted backgrounds are re-encoded to WebP, the game still 
   await skipRotate(page);
   await page.locator('[data-act=new_game], [data-act=start]').first().click();
   await page.waitForTimeout(800);
-  const webpShown = await page.evaluate(() => document.querySelector('#stage')!.innerHTML.includes('data:image/webp'));
-  expect(webpShown, 'scene background uses the WebP image').toBe(true);
+  const shown = await page.evaluate((webp) => document.querySelector('#stage')!.innerHTML.includes(webp ? 'data:image/webp' : 'data:image/png'), canEncode);
+  expect(shown, 'scene background is shown').toBe(true);
   expect(errors).toEqual([]);
 });
 

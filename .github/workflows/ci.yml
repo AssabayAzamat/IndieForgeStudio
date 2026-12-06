@@ -3,6 +3,7 @@ name: CI
 # Every push / pull request: build and test the editor on Windows, macOS and Linux,
 # play the exported games in Chromium + WebKit (Safari / iOS engine) on desktop, iPhone, iPad and Android profiles,
 # then package the editor for each OS, export a game with it and start that game.
+# Android: games packaged as APK / AAB are verified with Google's tools and played on an emulator.
 
 on:
   push:
@@ -83,3 +84,73 @@ jobs:
             test-results-electron/
           retention-days: 14
           if-no-files-found: ignore
+
+  android:
+    # The Android shell is rebuilt from source (shells/capacitor) and must match what the editor ships;
+    # games packaged by the editor are checked with Google's tools and played on an emulator.
+    name: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the editor (packager + game engine)
+        run: npm run build
+
+      - name: Packaged APK / AAB (shipped shell) pass apksigner, aapt2, jarsigner and bundletool
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R google/bundletool --pattern 'bundletool-all-*.jar' -O bundletool.jar
+          node tests/android/verify-tools.mjs bundletool.jar
+
+      - name: Install Playwright Chromium (builds the test games)
+        run: npx playwright install --with-deps chromium
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Games as real APKs on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: npm run test:android
+
+      - name: The shell still builds from source (shells/capacitor) and passes the same checks
+        run: |
+          node scripts/build-shells.mjs android
+          node tests/android/verify-tools.mjs bundletool.jar
+
+      - name: Upload Android reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-android
+          path: |
+            playwright-report-android/
+            test-results-android/
+          retention-days: 14
+          if-no-files-found: ignore
+

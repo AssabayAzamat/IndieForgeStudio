@@ -210,3 +210,59 @@ test('editor: "Test on my phone" serves the web game on the local network', asyn
   await expect.poll(() => fetch(local).then(() => 'up', () => 'down'), { timeout: 10_000 }).toBe('down');
   expect(errors, 'editor console errors').toEqual([]);
 });
+
+test('editor: Android — test APK by QR, signing key, APK and AAB for Google Play', async () => {
+  const shell = path.join(ROOT, 'shells', 'dist', 'android-shell.apk');
+  test.skip(!fs.existsSync(shell) && !process.env.EDITOR_EXE, 'no Android shell built');
+  const { app, win } = await launchEditor(tmp('ud'));
+  editor = app;
+  await win.evaluate(() => { localStorage.setItem('indieforge_ui_lang_v1', 'en'); location.reload(); });
+  await win.waitForSelector('nav button', { timeout: 60_000 });
+  const errors = watchErrors(win);
+  await win.evaluate(() => { window.confirm = () => true; });
+  await win.locator('button[title="New Project"]').click();
+  await win.locator('[data-template=story]').click();
+  await win.waitForTimeout(1500);
+  await nav(win, 'Release');
+  await win.locator('[data-android-package]').fill('com.citest.lighttower');
+
+  // 1) "Install on my Android phone": a test APK served over Wi-Fi with an install page
+  await win.locator('[data-android-test]').click();
+  const url = (await win.locator('[data-phone-preview-url]').textContent({ timeout: 120_000 }))!.trim();
+  const local = url.replace(/\/\/[\d.]+:/, '//127.0.0.1:');
+  const page = await fetch(local).then((r) => r.text());
+  const apkName = /href="([^"]+\.apk)"/.exec(page)![1];
+  const apk = Buffer.from(await (await fetch(local + apkName)).arrayBuffer());
+  expect(apk.subarray(0, 2).toString('latin1')).toBe('PK');
+  await win.locator('[data-phone-preview-stop]').click();
+
+  // 2) signing key (save dialog answered from the main process), then APK and AAB
+  const out = tmp('android');
+  await app.evaluate(({ dialog }, dir) => {
+    let n = 0;
+    dialog.showSaveDialog = (async (opts: { defaultPath?: string }) => ({ canceled: false, filePath: dir + '/' + (n++) + '-' + String(opts.defaultPath || 'file').split(/[\/]/).pop() })) as any;
+  }, out);
+  await win.locator('[data-android-create-key]').click();
+  const form = win.locator('[data-android-key-form] input');
+  await form.nth(0).fill('CI Tester');
+  await form.nth(2).fill('secret123');
+  await form.nth(3).fill('secret123');
+  await win.locator('[data-android-key-form] button').first().click();
+  await expect(win.locator('[data-android-key]')).toContainText('upload-key.ifkey');
+  await win.locator('[data-android-apk]').click();
+  await expect.poll(() => fs.readdirSync(out).filter((f) => f.endsWith('.apk')).length, { timeout: 120_000 }).toBe(1);
+  await win.locator('[data-android-aab]').click();
+  await expect.poll(() => fs.readdirSync(out).filter((f) => f.endsWith('.aab')).length, { timeout: 120_000 }).toBe(1);
+  // after an AAB the versionCode moves on (Google Play needs a higher one for the next upload)
+  await expect(win.locator('[data-android-version-code]')).toHaveValue('2');
+
+  const { inspectAndroidPackage } = require(path.join(ROOT, 'dist-electron', 'android', 'packager.js'));
+  for (const f of fs.readdirSync(out).filter((x) => /\.(apk|aab)$/.test(x))) {
+    const info = inspectAndroidPackage(fs.readFileSync(path.join(out, f)));
+    expect(info, f).toMatchObject({ packageId: 'com.citest.lighttower', versionCode: 1 });
+    expect(info.label, f).toBeTruthy();
+  }
+  const testInfo = inspectAndroidPackage(apk);
+  expect(testInfo.packageId).toBe('com.citest.lighttower');
+  expect(errors, 'editor console errors').toEqual([]);
+});

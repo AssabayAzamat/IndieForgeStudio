@@ -47,5 +47,17 @@
     "createStartMenuShortcut": true,
     "shortcutName": "IndieForge Studio"
   },
-  "afterPack": "scripts/brand-exe.cjs"
+  "afterPack": "scripts/brand-exe.cjs",
+  "extraResources": [
+    {
+      "from": "shells/dist",
+      "to": "shells",
+      "filter": [
+        "*.apk",
+        "*.aab",
+        "*.json",
+        "*.zip"
+      ]
+    }
+  ]
 }

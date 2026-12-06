@@ -816,6 +816,12 @@ export interface GameProject {
   buildVersion?: string;
   steamAppId?: string;
   steamDepotId?: string;
+  /** Android application id (Google Play package name), e.g. com.studio.game */
+  androidPackageId?: string;
+  /** Android versionCode: must grow with every Google Play upload */
+  androidVersionCode?: number;
+  /** path of the signing key file (.ifkey) on this computer; the password is never stored */
+  androidKeyPath?: string;
   uiSettings?: GameUISettings;
   assets?: GameAssetItem[];
   items?: GameItemDef[];

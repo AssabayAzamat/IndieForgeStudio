@@ -39,9 +39,17 @@ export interface WebBuildOptions {
   quality?: number;
 }
 
+const CYR: Record<string, string> = {
+  а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o',
+  п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'shch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya',
+  і: 'i', ї: 'yi', є: 'ye', ґ: 'g', ә: 'a', ғ: 'g', қ: 'q', ң: 'n', ө: 'o', ұ: 'u', ү: 'u', һ: 'h',
+};
+
+/** file / id friendly name: Latin letters and digits only (Cyrillic is transliterated). */
 export function slugify(title: string): string {
   const s = (title || 'game')
     .toLowerCase()
+    .replace(/[а-яёіїєґәғқңөұүһ]/g, (c) => CYR[c] ?? '')
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
@@ -298,6 +306,13 @@ export async function buildWebGame(project: GameProject, uiT?: TranslationString
   files.push({ path: 'HOW-TO-PUBLISH.txt', content: howToPublish(ru, title), type: 'text/plain; charset=utf-8' });
 
   return { slug, files, images, htmlBytes: new TextEncoder().encode(html).length };
+}
+
+/** The game page for an app shell (Android / iOS): same game, images optionally compressed, no PWA files. */
+export async function buildAppGameHtml(project: GameProject, uiT?: TranslationStrings, compress = true): Promise<{ html: string; images: ImageStats }> {
+  if (!compress) return { html: buildStandaloneGameHtml(project, uiT), images: { converted: 0, before: 0, after: 0 } };
+  const r = await compressProjectImages(project);
+  return { html: buildStandaloneGameHtml(r.project, uiT), images: r.stats };
 }
 
 /** Zip for itch.io / a website: index.html at the archive root, as itch.io expects. */

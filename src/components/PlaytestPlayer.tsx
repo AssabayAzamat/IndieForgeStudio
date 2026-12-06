@@ -65,6 +65,7 @@ import {
 } from '../utils/ipcBridge';
 import { buildWebGame, webBuildZip } from '../utils/webExport';
 import qrcode from 'qrcode-generator';
+import { AndroidRelease } from './release/AndroidRelease';
 import { audioEngine } from '../utils/audioEngine';
 import { validateProject } from '../utils/projectValidation';
 import {
@@ -95,6 +96,8 @@ interface PlaytestPlayerProps {
   onNavigate?: (tab: StudioTab) => void;
   /** Opened from «Выпуск»: jump straight to the export block. */
   focusRelease?: boolean;
+  /** Persist release settings (Android id, versionCode, key path) in the project. */
+  onProjectChange?: (updater: (p: GameProject) => GameProject) => void;
 }
 
 interface GameSnapshot {
@@ -152,6 +155,7 @@ export const PlaytestPlayer: React.FC<PlaytestPlayerProps> = ({
   skipTitleScreen = false,
   onNavigate,
   focusRelease,
+  onProjectChange,
 }) => {
   const releaseRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -205,7 +209,7 @@ export const PlaytestPlayer: React.FC<PlaytestPlayerProps> = ({
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [webCompress, setWebCompress] = useState<boolean>(true);
-  const [phonePreview, setPhonePreview] = useState<{ urls: string[]; svg: string } | null>(null);
+  const [phonePreview, setPhonePreview] = useState<{ urls: string[]; svg: string; title?: string; hint?: string } | null>(null);
 
   const [showSettingsModal, setShowSettingsModal] = useState<boolean>(false);
   const [aboutModalText, setAboutModalText] = useState<string | null>(null);
@@ -2550,6 +2554,22 @@ export const PlaytestPlayer: React.FC<PlaytestPlayerProps> = ({
             </button>
           </div>
 
+          <div className="border-t border-[#242d3d] pt-3 space-y-2">
+            <div className="text-[11px] font-bold text-[#63c74d] flex items-center gap-1.5">
+              <Smartphone className="h-3.5 w-3.5" />
+              {tl('Android и Google Play', 'Android and Google Play')}
+            </div>
+            <AndroidRelease
+              project={project}
+              t={t}
+              buildVersion={buildVersion}
+              compressImages={webCompress}
+              onProjectChange={onProjectChange}
+              onStatus={setExportStatus}
+              onQr={setPhonePreview}
+            />
+          </div>
+
           {exportStatus && (
             <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-3 py-2 text-[11px] text-emerald-200">
               {exportStatus}
@@ -2562,7 +2582,7 @@ export const PlaytestPlayer: React.FC<PlaytestPlayerProps> = ({
           <div className="w-[360px] rounded-2xl border border-[#242d3d] bg-[#0f141f] p-5 space-y-3 text-center" onClick={(e) => e.stopPropagation()}>
             <div className="text-sm font-bold text-white flex items-center justify-center gap-2">
               <Smartphone className="h-4 w-4 text-[#2ce8f5]" />
-              {tl('Наведите камеру телефона', 'Point your phone camera here')}
+              {phonePreview.title || tl('Наведите камеру телефона', 'Point your phone camera here')}
             </div>
             <div className="mx-auto w-[220px] rounded-xl bg-white p-2" dangerouslySetInnerHTML={{ __html: phonePreview.svg }} />
             <div className="font-mono text-[13px] text-[#2ce8f5] select-all" data-phone-preview-url>{phonePreview.urls[0]}</div>
@@ -2572,15 +2592,15 @@ export const PlaytestPlayer: React.FC<PlaytestPlayerProps> = ({
               </div>
             )}
             <p className="text-[11px] leading-relaxed text-slate-400 text-left">
-              {tl(
+              {phonePreview.hint || tl(
                 'Телефон и компьютер должны быть в одной сети Wi-Fi. Если Windows спросит про брандмауэр, разрешите доступ в частных сетях. После изменений в игре нажмите «Обновить» и перезагрузите страницу на телефоне.',
                 'The phone and this computer must be on the same Wi-Fi. If Windows asks about the firewall, allow access on private networks. After changing the game press "Refresh" and reload the page on the phone.',
               )}
             </p>
             <div className="flex gap-2">
-              <button onClick={handlePhonePreview} className="flex-1 rounded-xl border border-[#242d3d] bg-[#161c2a] px-3 py-2 text-xs font-bold text-white hover:bg-[#1f2738] cursor-pointer">
+              {!phonePreview.hint && <button onClick={handlePhonePreview} className="flex-1 rounded-xl border border-[#242d3d] bg-[#161c2a] px-3 py-2 text-xs font-bold text-white hover:bg-[#1f2738] cursor-pointer">
                 {tl('Обновить', 'Refresh')}
-              </button>
+              </button>}
               <button data-phone-preview-stop onClick={stopPhonePreview} className="flex-1 rounded-xl bg-[#e43b44] px-3 py-2 text-xs font-bold text-white hover:brightness-110 cursor-pointer">
                 {tl('Остановить', 'Stop')}
               </button>

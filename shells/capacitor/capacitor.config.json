@@ -1,0 +1,7 @@
+{
+  "appId": "com.indieforge.gametemplate",
+  "appName": "IFGAMETITLEPLACEHOLDER",
+  "webDir": "www",
+  "android": { "webContentsDebuggingEnabled": false },
+  "ios": { "contentInset": "never" }
+}

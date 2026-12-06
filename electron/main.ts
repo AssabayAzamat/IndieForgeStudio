@@ -9,6 +9,8 @@ import {
   type SteamExportPayload,
 } from './steamPackageBuilder';
 import { startPhonePreview, stopPhonePreview, type PreviewFile } from './phonePreview';
+import { buildAndroidPackage } from './android/packager';
+import { newKeyFile, readKeyFile, testKey, unlockKey } from './android/keystore';
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -254,6 +256,114 @@ ipcMain.handle('project:export-zip', async (_event, payload: { bytes: Uint8Array
 // "Test on my phone": the web build served over Wi-Fi (see phonePreview.ts).
 ipcMain.handle('preview:start', async (_event, payload: { files: PreviewFile[] }) => startPhonePreview(payload.files || []));
 ipcMain.handle('preview:stop', async () => stopPhonePreview());
+
+// ── Android: APK / AAB from the prebuilt shell (electron/android) ──
+/** shells/dist in the repo, resources/shells in the installed editor */
+function shellFile(name: string): string {
+  return app.isPackaged ? path.join(process.resourcesPath, 'shells', name) : path.join(app.getAppPath(), 'shells', 'dist', name);
+}
+
+const keyInfo = (p: string, f: { sha256: string; subject: { commonName: string }; encrypted: boolean }) =>
+  ({ ok: true, path: p, sha256: f.sha256, commonName: f.subject.commonName, encrypted: f.encrypted });
+
+ipcMain.handle('android:create-key', async (_e, p: { commonName: string; organization?: string; password: string; suggestedName?: string }) => {
+  try {
+    const res = await dialog.showSaveDialog({
+      title: 'Save the signing key',
+      defaultPath: `${p.suggestedName || 'game'}-upload-key.ifkey`,
+      filters: [{ name: 'IndieForge signing key', extensions: ['ifkey'] }],
+    });
+    if (res.canceled || !res.filePath) return { ok: false, canceled: true };
+    const { file } = newKeyFile({ commonName: p.commonName || 'Game developer', organization: p.organization || undefined }, p.password || '');
+    await fs.writeFile(res.filePath, JSON.stringify(file, null, 2));
+    return keyInfo(res.filePath, file);
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+});
+
+ipcMain.handle('android:pick-key', async () => {
+  const res = await dialog.showOpenDialog({ title: 'Choose the signing key', properties: ['openFile'], filters: [{ name: 'IndieForge signing key', extensions: ['ifkey'] }] });
+  if (res.canceled || !res.filePaths[0]) return { ok: false, canceled: true };
+  try { return keyInfo(res.filePaths[0], await readKeyFile(res.filePaths[0])); } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+});
+
+ipcMain.handle('android:key-info', async (_e, p: { path: string }) => {
+  try { return keyInfo(p.path, await readKeyFile(p.path)); } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+});
+
+ipcMain.handle('android:export-certificate', async (_e, p: { path: string }) => {
+  try {
+    const file = await readKeyFile(p.path);
+    const res = await dialog.showSaveDialog({ title: 'Upload certificate (PEM)', defaultPath: path.basename(p.path).replace(/\.ifkey$/, '') + '-certificate.pem', filters: [{ name: 'PEM', extensions: ['pem'] }] });
+    if (res.canceled || !res.filePath) return { ok: false, canceled: true };
+    await fs.writeFile(res.filePath, file.certificate);
+    return { ok: true, filePath: res.filePath };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+});
+
+interface AndroidBuildRequest {
+  kind: 'apk' | 'aab';
+  html: string;
+  title: string;
+  slug: string;
+  packageId: string;
+  versionCode: number;
+  versionName: string;
+  orientation: 'landscape' | 'any';
+  icons: Record<string, Uint8Array>;
+  /** test build: per-install test key, served to the phone over Wi-Fi */
+  test?: boolean;
+  keyPath?: string;
+  password?: string;
+  installPage?: string;
+}
+
+ipcMain.handle('android:build', async (_e, p: AndroidBuildRequest) => {
+  try {
+    const template = await fs.readFile(shellFile(p.kind === 'aab' ? 'android-shell.aab' : 'android-shell.apk'));
+    let key;
+    if (p.test) {
+      const dir = path.join(app.getPath('userData'), 'keys');
+      await fs.mkdir(dir, { recursive: true });
+      key = await testKey(path.join(dir, 'test-key.ifkey'));
+    } else {
+      if (!p.keyPath) return { ok: false, error: 'NO_KEY' };
+      key = unlockKey(await readKeyFile(p.keyPath), p.password || '');
+    }
+    const icons: Record<string, Buffer> = {};
+    for (const [k, v] of Object.entries(p.icons || {})) icons[k] = Buffer.from(v);
+    const bytes = buildAndroidPackage({
+      kind: p.kind, template, html: p.html, title: p.title, packageId: p.packageId,
+      versionCode: p.versionCode, versionName: p.versionName, orientation: p.orientation, icons, key,
+    });
+    if (p.test) {
+      const apkName = `${p.slug}.apk`;
+      const res = await startPhonePreview([
+        { path: 'index.html', content: (p.installPage || '').replace(/\{apk\}/g, apkName), type: 'text/html; charset=utf-8' },
+        { path: apkName, content: bytes, type: 'application/vnd.android.package-archive' },
+      ]);
+      return { ...res, bytes: bytes.length };
+    }
+    const ext = p.kind;
+    const res = await dialog.showSaveDialog({
+      title: p.kind === 'aab' ? 'Save for Google Play (.aab)' : 'Save Android app (.apk)',
+      defaultPath: `${p.slug}-${p.versionName || '1.0'}.${ext}`,
+      filters: [{ name: p.kind === 'aab' ? 'Android App Bundle' : 'Android app', extensions: [ext] }],
+    });
+    if (res.canceled || !res.filePath) return { ok: false, canceled: true };
+    await fs.writeFile(res.filePath, bytes);
+    return { ok: true, filePath: res.filePath, bytes: bytes.length };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+});
 
 ipcMain.handle('project:export-steam-package', async (_event, payload: SteamExportPayload) => {
   try {

@@ -1,3 +1,13 @@
+export interface AndroidKeyResult {
+  ok: boolean;
+  canceled?: boolean;
+  error?: string;
+  path?: string;
+  sha256?: string;
+  commonName?: string;
+  encrypted?: boolean;
+}
+
 export interface SaveResult {
   ok: boolean;
   canceled?: boolean;
@@ -76,6 +86,14 @@ export interface IndieForgeAPI {
   exportZipPackage: (payload: { bytes: Uint8Array; suggestedName?: string; fileName?: string; title?: string }) => Promise<SaveResult>;
   startPhonePreview?: (payload: { files: { path: string; content: string | Uint8Array; type: string }[] }) => Promise<{ ok: boolean; urls?: string[]; port?: number; error?: string }>;
   stopPhonePreview?: () => Promise<{ ok: true }>;
+  androidCreateKey?: (payload: { commonName: string; organization?: string; password: string; suggestedName?: string }) => Promise<AndroidKeyResult>;
+  androidPickKey?: () => Promise<AndroidKeyResult>;
+  androidKeyInfo?: (path: string) => Promise<AndroidKeyResult>;
+  androidExportCertificate?: (path: string) => Promise<SaveResult>;
+  androidBuild?: (payload: {
+    kind: 'apk' | 'aab'; html: string; title: string; slug: string; packageId: string; versionCode: number; versionName: string;
+    orientation: 'landscape' | 'any'; icons: Record<string, Uint8Array>; test?: boolean; keyPath?: string; password?: string; installPage?: string;
+  }) => Promise<{ ok: boolean; canceled?: boolean; error?: string; filePath?: string; bytes?: number; urls?: string[] }>;
   exportSteamPackage: (payload: SteamPackagePayload) => Promise<SteamExportResult>;
   exportLocalLauncher: (payload: SteamPackagePayload) => Promise<SteamExportResult>;
   pickImage: () => Promise<ImagePickResult>;
