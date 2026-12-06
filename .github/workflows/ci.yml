@@ -241,6 +241,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - name: Newest Xcode on the runner (Capacitor 9 needs Xcode 26+)
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$X"
+          xcodebuild -version
       - name: The iOS template still builds from source (shells/capacitor)
         run: node scripts/build-shells.mjs ios
       - run: npx playwright install chromium

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CloudUpload, Download, KeyRound, Smartphone } from 'lucide-react';
 import qrcode from 'qrcode-generator';
 import type { GameProject } from '../../types/game';
@@ -55,6 +55,8 @@ export const AndroidRelease: React.FC<Props> = ({ project, t, buildVersion, comp
   const [track, setTrack] = useState<'internal' | 'alpha' | 'beta' | 'production'>(listing.googlePlayTrack || 'internal');
   const [publishNow, setPublishNow] = useState(false);
   const [notes, setNotes] = useState('');
+  // progress events and the final answer travel separately over IPC: ignore late progress once a run is over
+  const uploading = useRef(false);
   const issue = packageIdIssue(packageId, tl);
   const orientation = (project.uiSettings?.mobileOrientation || 'landscape') === 'any' ? 'any' : 'landscape';
   const ru = (project.gameLanguage || 'ru') === 'ru';
@@ -75,6 +77,7 @@ export const AndroidRelease: React.FC<Props> = ({ project, t, buildVersion, comp
     if (sa && !sa.email && api?.serviceAccountInfo) api.serviceAccountInfo(sa.path).then((r) => setSa(r.ok ? { path: r.path!, email: r.email } : null));
   }, [sa, api]);
   useEffect(() => api?.onPublishProgress?.((e) => {
+    if (!uploading.current) return;
     const steps: Record<string, string> = {
       token: tl('Вход в Google…', 'Signing in to Google…'),
       edit: tl('Открываю правку в Play Console…', 'Opening an edit in Play Console…'),
@@ -104,6 +107,7 @@ export const AndroidRelease: React.FC<Props> = ({ project, t, buildVersion, comp
     if (busy || issue) return;
     if (!test && !key) { onStatus(errorText('NO_KEY')); return; }
     setBusy(true);
+    uploading.current = upload;
     onStatus(tl('Собираю…', 'Building…'));
     try {
       const { html } = await buildAppGameHtml({ ...project, buildVersion }, t, compressImages);
@@ -114,6 +118,7 @@ export const AndroidRelease: React.FC<Props> = ({ project, t, buildVersion, comp
         keyPath: key?.path, password, installPage: installPage(project.title || 'Game', ru),
         upload: upload && sa ? { serviceAccountPath: sa.path, track, status: publishNow ? 'completed' : 'draft', releaseNotes: notes.trim() || undefined, language: ru ? 'ru-RU' : 'en-US' } : undefined,
       });
+      uploading.current = false;
       if (!res.ok) { onStatus(res.canceled ? null : `${errorText(res.error)}${res.detail ? ` (${res.detail.slice(0, 160)})` : ''}`); return; }
       if (res.uploaded) {
         onStatus(tl('Загружено в Google Play: трек «{0}», versionCode {1}. Проверьте выпуск в Play Console.', 'Uploaded to Google Play: track "{0}", versionCode {1}. Check the release in Play Console.').replace('{0}', res.uploaded.track).replace('{1}', String(res.uploaded.versionCode)));
@@ -147,6 +152,7 @@ export const AndroidRelease: React.FC<Props> = ({ project, t, buildVersion, comp
         save({ androidVersionCode: next, androidPackageId: packageId });
       }
     } finally {
+      uploading.current = false;
       setBusy(false);
     }
   };

@@ -86,6 +86,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Newest Xcode on the machine (App Store uploads need the current SDK)
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+
       - name: App Store Connect API key
         env:
           ASC_KEY_P8: \${{ secrets.ASC_KEY_P8 }}

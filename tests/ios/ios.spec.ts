@@ -64,9 +64,24 @@ test('ios: Xcode project from the packager builds for the Simulator and the game
     sh('ditto', ['-x', '-k', path.join(work, 'p.zip'), work]);
     const proj = path.join(work, 'test-story-ios', 'ios', 'App', 'App.xcodeproj');
     const dd = path.join(work, 'dd');
-    console.log('[ios] xcodebuild…');
-    sh('xcodebuild', ['-project', proj, '-scheme', 'App', '-configuration', 'Debug', '-sdk', 'iphonesimulator',
-      '-destination', 'generic/platform=iOS Simulator', '-derivedDataPath', dd, 'CODE_SIGNING_ALLOWED=NO', 'build', '-quiet'], 30 * 60_000);
+    console.log('[ios] xcodebuild…', sh('xcodebuild', ['-version']).replace(/
+/g, ' '));
+    try {
+      sh('xcodebuild', ['-project', proj, '-scheme', 'App', '-configuration', 'Debug', '-sdk', 'iphonesimulator',
+        '-destination', 'generic/platform=iOS Simulator', '-derivedDataPath', dd, 'CODE_SIGNING_ALLOWED=NO', 'build', '-quiet'], 30 * 60_000);
+    } catch (e) {
+      // xcodebuild prints its errors on stdout: show them instead of only "BUILD FAILED"
+      const out = String((e as { stdout?: string }).stdout || '') + String((e as { stderr?: string }).stderr || '');
+      const errs = out.split('
+').filter((l) => /error:|fatal/i.test(l));
+      console.log('[ios] xcodebuild errors:
+' + (errs.length ? errs.slice(0, 40) : out.split('
+').slice(-60)).join('
+'));
+      throw new Error('xcodebuild failed:
+' + (errs.slice(0, 15).join('
+') || out.slice(-3000)));
+    }
     const appPath = path.join(dd, 'Build', 'Products', 'Debug-iphonesimulator', 'App.app');
     expect(fs.existsSync(appPath), appPath).toBe(true);
 

@@ -14,7 +14,8 @@ function packagedEditor(): string | null {
   if (!process.env.EDITOR_EXE) return null;
   if (process.env.EDITOR_EXE !== 'auto') return process.env.EDITOR_EXE;
   const rel = path.join(ROOT, 'release');
-  for (const d of fs.readdirSync(rel)) {
+  // unpacked builds only (win-unpacked, mac*, linux-unpacked) — never the installer in beta-kit/
+  for (const d of fs.readdirSync(rel).filter((n) => /unpacked|^mac/.test(n))) {
     const dir = path.join(rel, d);
     if (!fs.statSync(dir).isDirectory()) continue;
     const found = gameExecutable(dir);
