@@ -65,6 +65,7 @@ import {
 } from '../utils/ipcBridge';
 import { buildWebGame, webBuildZip } from '../utils/webExport';
 import qrcode from 'qrcode-generator';
+import { DesktopRelease } from './release/DesktopRelease';
 import { AndroidRelease } from './release/AndroidRelease';
 import { audioEngine } from '../utils/audioEngine';
 import { validateProject } from '../utils/projectValidation';
@@ -2552,6 +2553,14 @@ export const PlaytestPlayer: React.FC<PlaytestPlayerProps> = ({
               <Smartphone className="h-4 w-4 text-[#2ce8f5]" />
               {tl('Проверить на своём телефоне', 'Test on my phone')}
             </button>
+          </div>
+
+          <div className="border-t border-[#242d3d] pt-3 space-y-2">
+            <div className="text-[11px] font-bold text-[#63c74d] flex items-center gap-1.5">
+              <Monitor className="h-3.5 w-3.5" />
+              {tl('ПК: Windows, macOS, Linux', 'PC: Windows, macOS, Linux')}
+            </div>
+            <DesktopRelease project={project} t={t} buildVersion={buildVersion} steamAppId={steamAppId} steamDepotId={steamDepotId} onStatus={setExportStatus} />
           </div>
 
           <div className="border-t border-[#242d3d] pt-3 space-y-2">

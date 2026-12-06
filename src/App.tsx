@@ -1,4 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { kbd } from './utils/platform';
+import { UpdateSettingsRow, UpdateToast } from './components/app/Updates';
 import {
   FilePlus2,
   FolderOpen,
@@ -670,7 +672,7 @@ export function App() {
 
           <button
             onClick={handleSave}
-            title={`${t.btnSave} (Ctrl+S)`}
+            title={`${t.btnSave} (${kbd('Ctrl+S')})`}
             className="inline-flex items-center gap-1.5 rounded-xl border border-[#242d3d] bg-[#181f2e] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-[#2ce8f5] cursor-pointer"
           >
             <Save className="h-3.5 w-3.5" />
@@ -891,6 +893,7 @@ export function App() {
         )}
       </div>
 
+      <UpdateToast />
       {showAboutModal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
@@ -920,6 +923,7 @@ export function App() {
               </div>
               <div>Licenses: MIT / Electron & Chromium Open-Source Notices (bundled offline)</div>
             </div>
+            <UpdateSettingsRow />
           </div>
         </div>
       )}

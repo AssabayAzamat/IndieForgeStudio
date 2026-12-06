@@ -30,6 +30,25 @@ contextBridge.exposeInMainWorld('indieForgeAPI', {
   androidKeyInfo: (path: string) => ipcRenderer.invoke('android:key-info', { path }),
   androidExportCertificate: (path: string) => ipcRenderer.invoke('android:export-certificate', { path }),
   androidBuild: (payload: Record<string, unknown>) => ipcRenderer.invoke('android:build', payload),
+  updateGetSettings: () => ipcRenderer.invoke('update:get-settings'),
+  updateSetAuto: (auto: boolean) => ipcRenderer.invoke('update:set-auto', auto),
+  updateCheck: () => ipcRenderer.invoke('update:check'),
+  updateInstall: () => ipcRenderer.invoke('update:install'),
+  updateOpenPage: () => ipcRenderer.invoke('update:open-page'),
+  onUpdateEvent: (cb: (e: Record<string, unknown>) => void) => {
+    const fn = (_: unknown, payload: Record<string, unknown>) => cb(payload);
+    ipcRenderer.on('update:event', fn);
+    return () => ipcRenderer.removeListener('update:event', fn);
+  },
+  platform: process.platform,
+  gameTargets: () => ipcRenderer.invoke('game:targets'),
+  exportGameTargets: (payload: Record<string, unknown>) => ipcRenderer.invoke('game:export-targets', payload),
+  exportSteamMulti: (payload: Record<string, unknown>) => ipcRenderer.invoke('game:export-steam-multi', payload),
+  onGameExportProgress: (cb: (e: Record<string, unknown>) => void) => {
+    const fn = (_: unknown, payload: Record<string, unknown>) => cb(payload);
+    ipcRenderer.on('game:export-progress', fn);
+    return () => ipcRenderer.removeListener('game:export-progress', fn);
+  },
   pickImage: () => ipcRenderer.invoke('asset:pick-image'),
   pickAudio: () => ipcRenderer.invoke('asset:pick-audio'),
   getSteamStatus: () => ipcRenderer.invoke('steam:get-status'),

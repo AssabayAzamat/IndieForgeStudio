@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { kbd } from '../utils/platform';
 import {
   Box, Brush, Camera, Copy, Eraser, FileBox, FlipHorizontal2, Image as ImageIcon, MapPin, Pipette, Plus, Redo2, Save, Trash2, Undo2, X,
 } from 'lucide-react';
@@ -228,8 +229,8 @@ export const ObjectWorkshop: React.FC<Props> = ({ project, onUpdateProject, onCl
               <button key={b} onClick={() => setBrush(b)} className={brush === b ? accent : ghost}>{b}</button>
             ))}
             <span className="mx-1 h-5 w-px bg-[#242d3d]" />
-            <button title="Ctrl+Z" className={ghost} disabled={!undo.current.length} onClick={doUndo}><Undo2 className="h-3.5 w-3.5" /></button>
-            <button title="Ctrl+Y" className={ghost} disabled={!redo.current.length} onClick={doRedo}><Redo2 className="h-3.5 w-3.5" /></button>
+            <button title={kbd('Ctrl+Z')} className={ghost} disabled={!undo.current.length} onClick={doUndo}><Undo2 className="h-3.5 w-3.5" /></button>
+            <button title={kbd('Ctrl+Y')} className={ghost} disabled={!redo.current.length} onClick={doRedo}><Redo2 className="h-3.5 w-3.5" /></button>
             <span className="mx-1 h-5 w-px bg-[#242d3d]" />
             {[tl('Спереди', 'Front'), tl('Справа', 'Right'), tl('Сзади', 'Back'), tl('Слева', 'Left'), tl('Сверху', 'Top')].map((v, i) => (
               <button key={v} className={ghost} onClick={() => voxelView(stageRef.current, i)}>{v}</button>

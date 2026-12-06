@@ -1,0 +1,60 @@
+name: Release
+
+# Installers for every OS, built on GitHub's machines:
+#   Windows  → NSIS installer (.exe), auto-updates
+#   macOS    → .dmg + .zip for Apple Silicon and Intel (unsigned until an Apple Developer ID is added)
+#   Linux    → AppImage (auto-updates), .deb, .tar.gz
+# A pushed tag v* publishes them to a *draft* GitHub Release (review, then press "Publish").
+# "Run workflow" by hand builds the same files as downloadable artifacts without publishing anything.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  installers:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Installers (${{ startsWith(github.ref, 'refs/tags/') && 'publish to draft release' || 'artifacts only' }})
+        run: npx electron-builder --publish ${{ startsWith(github.ref, 'refs/tags/') && 'always' || 'never' }}
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ matrix.os }}
+          path: |
+            release/*.exe
+            release/*.dmg
+            release/*.zip
+            release/*.AppImage
+            release/*.deb
+            release/*.tar.gz
+            release/*.yml
+            release/*.blockmap
+          retention-days: 14
+          if-no-files-found: error

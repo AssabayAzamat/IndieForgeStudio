@@ -829,6 +829,32 @@ const ROWS: Row[] = [
   ['Point the phone camera at the code: a page with "Download and install" opens. The phone and this computer must be on the same Wi-Fi. The test build uses a temporary key: use the AAB for Google Play.', '用手机相机扫描二维码，会打开带有“下载并安装”按钮的页面。手机和电脑必须连接同一个 Wi-Fi。测试版使用临时密钥：发布到 Google Play 请使用 AAB。', 'スマホのカメラでコードを読み取ると「ダウンロードしてインストール」のページが開きます。スマホとこのパソコンは同じ Wi-Fi に接続してください。テスト版は一時的なキーで署名されます。Google Play には AAB を使ってください。', '휴대폰 카메라로 코드를 비추면 "다운로드 및 설치" 페이지가 열립니다. 휴대폰과 이 컴퓨터는 같은 Wi-Fi에 연결되어 있어야 합니다. 테스트 빌드는 임시 키로 서명됩니다. Google Play에는 AAB를 사용하세요.'],
   ['Keep the key file and password in two places (e.g. a USB stick and cloud storage). If you lose the key, Google Play lets you replace it only via support.', '请把密钥文件和密码保存在两个地方（例如 U 盘和云盘）。丢失密钥后，只能通过 Google Play 支持更换。', 'キーファイルとパスワードは2か所（USBメモリとクラウドなど）に保管してください。キーを失くすと、Google Play のサポート経由でしか交換できません。', '키 파일과 비밀번호를 두 곳(예: USB와 클라우드)에 보관하세요. 키를 잃어버리면 Google Play 지원팀을 통해서만 교체할 수 있습니다.'],
   ['Upload the AAB in Play Console → Testing → Internal testing. Keep Play App Signing on: your key becomes the upload key. APK is for other stores, itch.io and direct installs.', '在 Play Console →“测试”→“内部测试”中上传 AAB。保持开启 Play 应用签名：你的密钥将成为上传密钥。APK 用于其他商店、itch.io 和直接安装。', 'AAB は Play Console →「テスト」→「内部テスト」でアップロードします。Play アプリ署名はオンのままにしてください：あなたのキーがアップロード鍵になります。APK は他のストア、itch.io、直接インストール用です。', 'AAB는 Play Console → 테스트 → 내부 테스트에서 올립니다. Play 앱 서명은 켜 두세요: 내 키가 업로드 키가 됩니다. APK는 다른 스토어, itch.io, 직접 설치용입니다.'],
+  // ── Object Workshop ──
+  ['Update {0} is ready', '更新 {0} 已就绪', 'アップデート {0} の準備ができました', '업데이트 {0} 준비 완료'],
+  ['Restart and update', '重启并更新', '再起動してアップデート', '다시 시작하고 업데이트'],
+  ['Downloading the update… {0}%', '正在下载更新… {0}%', 'アップデートをダウンロード中… {0}%', '업데이트 다운로드 중… {0}%'],
+  ['Version {0} is out', '新版本 {0} 已发布', '新しいバージョン {0} が出ました', '새 버전 {0}이(가) 나왔습니다'],
+  ['Downloading in the background, keep working.', '正在后台下载，可以继续工作。', 'バックグラウンドでダウンロード中です。作業を続けられます。', '백그라운드에서 다운로드 중입니다. 계속 작업하세요.'],
+  ['Open the download page', '打开下载页面', 'ダウンロードページを開く', '다운로드 페이지 열기'],
+  ['You have the latest version', '已是最新版本', '最新バージョンです', '최신 버전입니다'],
+  ['Updates are checked in the installed editor only', '仅在已安装的编辑器中检查更新', 'アップデートの確認はインストール版エディターのみです', '업데이트는 설치된 에디터에서만 확인합니다'],
+  ['Could not check for updates', '无法检查更新', 'アップデートを確認できませんでした', '업데이트를 확인할 수 없습니다'],
+  ['Editor version', '编辑器版本', 'エディターのバージョン', '에디터 버전'],
+  ['Checking…', '正在检查…', '確認中…', '확인 중…'],
+  ['Check for updates', '检查更新', 'アップデートを確認', '업데이트 확인'],
+  ['Check at start (GitHub Releases)', '启动时检查（GitHub Releases）', '起動時に確認（GitHub Releases）', '시작할 때 확인 (GitHub Releases)'],
+  // ── Object Workshop ──
+  ['PC: Windows, macOS, Linux', '电脑：Windows、macOS、Linux', 'PC：Windows・macOS・Linux', 'PC: Windows, macOS, Linux'],
+  ['Downloading the engine for {0}… {1}%', '正在下载 {0} 的引擎… {1}%', '{0} 用エンジンをダウンロード中… {1}%', '{0}용 엔진 다운로드 중… {1}%'],
+  ['Building {0}… {1}%', '正在构建 {0}… {1}%', '{0} をビルド中… {1}%', '{0} 빌드 중… {1}%'],
+  ['Steam package for all OSes saved', '已保存适用于所有系统的 Steam 包', '全OS向けSteamパッケージを保存しました', '모든 OS용 Steam 패키지를 저장했습니다'],
+  ['Games saved', '游戏已保存', 'ゲームを保存しました', '게임을 저장했습니다'],
+  ['Failed', '失败', '失敗しました', '실패'],
+  ['For each OS the editor downloads the official Electron engine once (~100 MB), then builds offline. The Mac build is not signed by Apple: through Steam it starts right away; downloaded from a website, macOS may call it "damaged" — the player then runs xattr -cr with the game path in Terminal once.', '编辑器会为每个系统下载一次官方 Electron 引擎（约 100 MB），之后离线构建。Mac 版本未经 Apple 签名：通过 Steam 可直接启动；若从网站下载，macOS 可能提示“已损坏”，玩家需在终端中对游戏路径执行一次 xattr -cr。', 'エディターはOSごとに公式Electronエンジン（約100MB）を一度だけダウンロードし、その後はオフラインでビルドします。Mac版はAppleの署名がありません。Steam経由ならすぐ起動しますが、サイトからダウンロードした場合は「壊れている」と表示されることがあり、その際はプレイヤーがターミナルでゲームのパスに対して xattr -cr を一度実行します。', '에디터는 OS마다 공식 Electron 엔진(약 100MB)을 한 번만 내려받고 이후에는 오프라인으로 빌드합니다. Mac 빌드는 Apple 서명이 없습니다. Steam으로는 바로 실행되지만, 웹사이트에서 받으면 macOS가 "손상됨"이라고 할 수 있으며, 이때 플레이어가 터미널에서 게임 경로에 xattr -cr을 한 번 실행하면 됩니다.'],
+  ['Download the game for the selected OSes (.zip)', '下载所选系统的游戏（.zip）', '選択したOS向けにゲームをダウンロード（.zip）', '선택한 OS용 게임 다운로드 (.zip)'],
+  ['Steam: one depot per OS', 'Steam：每个系统一个 depot', 'Steam：OSごとにデポ', 'Steam: OS별 디포'],
+  ['Steam package for all selected OSes', '适用于所有所选系统的 Steam 包', '選択した全OS向けSteamパッケージ', '선택한 모든 OS용 Steam 패키지'],
+  ['Take depot numbers from Steamworks → SteamPipe → Depots. The package includes a guide for the settings of each OS.', 'depot 编号可在 Steamworks → SteamPipe → Depots 中找到。包内附有各系统的设置说明。', 'デポ番号は Steamworks → SteamPipe → デポ で確認してください。パッケージには各OSの設定ガイドが入っています。', '디포 번호는 Steamworks → SteamPipe → 디포에서 확인하세요. 패키지에 OS별 설정 안내가 들어 있습니다.'],
 ];
 
 const DICT: Record<'zh' | 'ja' | 'ko', Dict> = { zh: {}, ja: {}, ko: {} };

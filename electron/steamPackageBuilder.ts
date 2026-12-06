@@ -53,7 +53,7 @@ interface CentralRecord {
   isSymlink?: boolean;
 }
 
-class StreamingZipWriter {
+export class StreamingZipWriter {
   private stream: fs.WriteStream;
   private offset = 0;
   private records: CentralRecord[] = [];
@@ -428,7 +428,7 @@ async function collectRuntimeMappings(
   return { mappings, includesRuntime: addedExec };
 }
 
-function decodePngDataUrl(dataUrl?: string): Buffer | null {
+export function decodePngDataUrl(dataUrl?: string): Buffer | null {
   if (!dataUrl || !dataUrl.startsWith('data:image/png;base64,')) return null;
   try {
     return Buffer.from(dataUrl.slice('data:image/png;base64,'.length), 'base64');
@@ -461,7 +461,11 @@ function pngToIco(png: Buffer): Buffer {
  * (Product name / description / company / version) so Windows and Steam show the game, not Electron.
  */
 async function brandWindowsExe(sourceExe: string, payload: SteamExportPayload): Promise<Buffer> {
-  const raw = await fsp.readFile(sourceExe);
+  return brandWindowsExeBuffer(await fsp.readFile(sourceExe), payload);
+}
+
+/** Icon + version info of the game .exe (resedit: pure JS, works on any OS). */
+export async function brandWindowsExeBuffer(raw: Buffer, payload: SteamExportPayload): Promise<Buffer> {
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const ResEdit = require('resedit');
@@ -515,7 +519,7 @@ async function brandWindowsExe(sourceExe: string, payload: SteamExportPayload): 
   }
 }
 
-async function resolveDefaultIconPath(fileName: 'icon.ico' | 'icon.png'): Promise<string | null> {
+export async function resolveDefaultIconPath(fileName: 'icon.ico' | 'icon.png'): Promise<string | null> {
   const candidates = [
     path.join(app.getAppPath(), 'build', fileName),
     path.join(app.getAppPath(), '..', 'build', fileName),

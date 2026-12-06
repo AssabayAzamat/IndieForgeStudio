@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { kbd } from '../utils/platform';
 import {
   ArrowDown,
   ArrowUp,
@@ -1527,7 +1528,7 @@ export const CharacterEditor: React.FC<CharacterEditorProps> = ({
                 <button
                   onClick={handleUndo}
                   disabled={undoStack.length === 0}
-                  title={`${t.toolUndo} (Ctrl+Z)`}
+                  title={`${t.toolUndo} (${kbd('Ctrl+Z')})`}
                   className="rounded border border-[#242d3d] bg-[#181f2e] p-1 text-slate-200 disabled:opacity-35 cursor-pointer"
                 >
                   <Undo2 className="h-3 w-3" />
@@ -1535,7 +1536,7 @@ export const CharacterEditor: React.FC<CharacterEditorProps> = ({
                 <button
                   onClick={handleRedo}
                   disabled={redoStack.length === 0}
-                  title={`${t.toolRedo} (Ctrl+Y)`}
+                  title={`${t.toolRedo} (${kbd('Ctrl+Y')})`}
                   className="rounded border border-[#242d3d] bg-[#181f2e] p-1 text-slate-200 disabled:opacity-35 cursor-pointer"
                 >
                   <Redo2 className="h-3 w-3" />

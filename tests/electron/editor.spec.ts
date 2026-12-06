@@ -266,3 +266,64 @@ test('editor: Android — test APK by QR, signing key, APK and AAB for Google Pl
   expect(testInfo.packageId).toBe('com.citest.lighttower');
   expect(errors, 'editor console errors').toEqual([]);
 });
+
+// Game for every OS from this OS. Downloads the official Electron engines (~100 MB each, cached in
+// INDIEFORGE_RUNTIME_CACHE), so it runs only when INDIEFORGE_CROSS_OS=1 (CI sets it).
+test('editor: game for Windows, macOS and Linux + Steam package with a depot per OS', async () => {
+  test.skip(!process.env.INDIEFORGE_CROSS_OS, 'set INDIEFORGE_CROSS_OS=1 (downloads ~400 MB once)');
+  test.setTimeout(30 * 60_000);
+  const { app, win } = await launchEditor(tmp('ud'));
+  editor = app;
+  await win.evaluate(() => { localStorage.setItem('indieforge_ui_lang_v1', 'en'); location.reload(); });
+  await win.waitForSelector('nav button', { timeout: 60_000 });
+  const errors = watchErrors(win);
+  await win.evaluate(() => { window.confirm = () => true; });
+  await win.locator('button[title="New Project"]').click();
+  await win.locator('[data-template=story]').click();
+  await win.waitForTimeout(1500);
+  await nav(win, 'Release');
+  const out = process.env.CROSS_OS_OUT || tmp('cross');
+  fs.mkdirSync(out, { recursive: true });
+  await app.evaluate(({ dialog }, dir) => {
+    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [dir] })) as any;
+    dialog.showSaveDialog = (async (o: { defaultPath?: string }) => ({ canceled: false, filePath: dir + '/' + String(o.defaultPath).split(/[\/]/).pop() })) as any;
+  }, out);
+  for (const t of ['win32-x64', 'darwin-arm64', 'darwin-x64', 'linux-x64']) {
+    const box = win.locator(`[data-target="${t}"]`);
+    if (!(await box.isChecked())) await box.check();
+  }
+  await win.locator('[data-export-targets]').click();
+  await expect(win.getByText('Games saved:')).toBeVisible({ timeout: 25 * 60_000 });
+  expect(fs.readdirSync(out).filter((f) => f.endsWith('.zip')).length).toBe(4);
+  await win.locator('[data-desktop-release] summary').click();
+  await win.locator('[data-export-steam-multi]').click();
+  await expect(win.getByText('Steam package for all OSes saved:')).toBeVisible({ timeout: 10 * 60_000 });
+
+  const { readZipLazy } = require(path.join(ROOT, 'dist-electron', 'android', 'zip.js'));
+  const list = (f: string) => readZipLazy(fs.readFileSync(path.join(out, f))) as { name: string; mode: number; isSymlink: boolean; read(): Buffer }[];
+  const zips = fs.readdirSync(out).filter((f) => f.endsWith('.zip'));
+  const find = (part: string) => zips.find((z) => z.includes(part))!;
+  // Windows: <slug>.exe + game files
+  const w = list(find('-windows'));
+  const slug = find('-windows').replace(/-windows\.zip$/, '');
+  expect(w.some((e) => e.name === `${slug}/${slug}.exe`)).toBe(true);
+  expect(w.some((e) => e.name === `${slug}/resources/app/index.html`)).toBe(true);
+  // Linux: executable bit kept
+  const l = list(find('-linux'));
+  const bin = l.find((e) => e.name === `${slug}/${slug}`)!;
+  expect(bin.mode & 0o111).not.toBe(0);
+  // macOS: renamed bundle, Info.plist with the game's name, framework symlinks preserved
+  for (const arch of ['-macos-apple-silicon', '-macos-intel']) {
+    const m = list(find(arch));
+    const plist = m.find((e) => e.name === `${slug}/${slug}.app/Contents/Info.plist`)!.read().toString('utf8');
+    expect(plist).toContain(`<string>${slug}</string>`);
+    expect(m.some((e) => e.name === `${slug}/${slug}.app/Contents/MacOS/${slug}` && (e.mode & 0o111) !== 0)).toBe(true);
+    expect(m.some((e) => e.isSymlink)).toBe(true);
+    expect(m.some((e) => e.name === `${slug}/${slug}.app/Contents/Resources/app/index.html`)).toBe(true);
+  }
+  // Steam: one content folder + one depot script per OS
+  const s = list(find('steam-all-platforms')).map((e) => e.name);
+  for (const dir of ['windows', 'macos', 'macos-intel', 'linux']) expect(s.some((n) => n.startsWith(`content/${dir}/`)), dir).toBe(true);
+  expect(s.filter((n) => /steambuild\/depot_build_\d+\.vdf$/.test(n)).length).toBe(4);
+  expect(errors, 'editor console errors').toEqual([]);
+});

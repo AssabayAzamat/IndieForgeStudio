@@ -1,4 +1,5 @@
 import { propDisplayName } from '../utils/scenePropCatalog';
+import { kbd } from '../utils/platform';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Wand2,
@@ -3075,7 +3076,7 @@ export const SceneEditor: React.FC<SceneEditorProps> = ({
                   <button
                     onClick={() => setSelected3dObjIds((selected.objects3d || []).map((o) => o.id))}
                     className="inline-flex items-center gap-1 rounded-lg bg-[#181f2e] px-2 py-1 text-slate-300 hover:bg-[#242d3d] cursor-pointer"
-                    title="Ctrl+A"
+                    title={kbd('Ctrl+A')}
                   >
                     <MousePointer className="h-3 w-3" />
                     {t.map3dSelectAllBtn}
@@ -3083,7 +3084,7 @@ export const SceneEditor: React.FC<SceneEditorProps> = ({
                   <button
                     disabled={selected3dObjIds.length === 0}
                     onClick={duplicateSelected3dObjects}
-                    title="Ctrl+D"
+                    title={kbd('Ctrl+D')}
                     className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium ${
                       selected3dObjIds.length > 0
                         ? 'bg-[#feae34] text-slate-950 cursor-pointer hover:brightness-110'
@@ -3206,9 +3207,9 @@ export const SceneEditor: React.FC<SceneEditorProps> = ({
                         <div className="truncate px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                           {sel.length > 1 ? L(`Выбрано: ${sel.length}`, `${sel.length} selected`) : first?.label}
                         </div>
-                        {item(L('Копировать', 'Copy'), () => setMap3dClipboard(sel), { hint: 'Ctrl+C' })}
-                        {item(L('Вырезать', 'Cut'), () => { setMap3dClipboard(sel); del(); }, { hint: 'Ctrl+X' })}
-                        {item(L('Дублировать', 'Duplicate'), dup, { hint: 'Ctrl+D' })}
+                        {item(L('Копировать', 'Copy'), () => setMap3dClipboard(sel), { hint: kbd('Ctrl+C') })}
+                        {item(L('Вырезать', 'Cut'), () => { setMap3dClipboard(sel); del(); }, { hint: kbd('Ctrl+X') })}
+                        {item(L('Дублировать', 'Duplicate'), dup, { hint: kbd('Ctrl+D') })}
                         {item(L('Удалить', 'Delete'), del, { danger: true, hint: 'Del' })}
                         {sep('s1')}
                         {item(L('Повернуть на 90°', 'Rotate 90°'), () => upd(turn), { hint: 'R' })}
@@ -3422,7 +3423,7 @@ export const SceneEditor: React.FC<SceneEditorProps> = ({
                     </button>
                     <button
                       onClick={duplicateSelected3dObjects}
-                      title="Ctrl+D"
+                      title={kbd('Ctrl+D')}
                       className="inline-flex items-center gap-1 rounded bg-[#feae34] px-2 py-0.5 text-slate-950 font-semibold cursor-pointer"
                     >
                       <Copy className="h-3 w-3" />

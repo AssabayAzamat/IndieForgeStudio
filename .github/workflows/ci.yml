@@ -98,7 +98,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - uses: actions/setup-java@v4
@@ -154,3 +154,70 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+  # Game for every OS from one OS: build all zips on Linux, then start each one on its own OS.
+  cross-os-export:
+    name: cross-OS export (built on Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: .cache/runtimes
+          key: game-runtimes-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+      - run: npm run build
+      - name: Editor → games for Windows, macOS (arm64 + Intel), Linux + Steam package
+        run: env -u CHROME_DEVEL_SANDBOX xvfb-run -a npx playwright test -c playwright.electron.config.ts -g "Windows, macOS and Linux"
+        env:
+          INDIEFORGE_CROSS_OS: '1'
+          INDIEFORGE_RUNTIME_CACHE: ${{ github.workspace }}/.cache/runtimes
+          CROSS_OS_OUT: ${{ github.workspace }}/cross-os
+      - name: Keep the game zips for the launch jobs
+        uses: actions/upload-artifact@v4
+        with:
+          name: cross-os-games
+          path: |
+            cross-os/*-windows.zip
+            cross-os/*-macos-*.zip
+            cross-os/*-linux.zip
+          retention-days: 3
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-cross-os
+          path: test-results-electron/
+          if-no-files-found: ignore
+
+  cross-os-launch:
+    name: Linux-built game starts on ${{ matrix.os }}
+    needs: cross-os-export
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: cross-os-games
+          path: cross-os
+      - name: Unpack and start the game
+        run: npx playwright test -c playwright.electron.config.ts tests/electron/crossos.spec.ts
+        env:
+          CROSS_OS_ZIPS: ${{ github.workspace }}/cross-os
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cross-os-launch-${{ matrix.os }}
+          path: test-results-electron/
+          if-no-files-found: ignore

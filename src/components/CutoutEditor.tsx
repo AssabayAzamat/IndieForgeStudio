@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { kbd } from '../utils/platform';
 import { Eraser, Paintbrush, Undo2, Wand2, X } from 'lucide-react';
 import {
   brush,
@@ -191,7 +192,7 @@ export const CutoutEditor: React.FC<{
             disabled={undoRef.current.length === 0}
             className="inline-flex items-center gap-1 rounded-lg border border-[#242d3d] bg-[#0b0f17] px-2.5 py-1.5 text-xs text-slate-300 disabled:opacity-40 cursor-pointer"
           >
-            <Undo2 className="h-3.5 w-3.5" /> Ctrl+Z
+            <Undo2 className="h-3.5 w-3.5" /> {kbd('Ctrl+Z')}
           </button>
           <label className="ml-2 flex items-center gap-2 text-[11px] text-slate-300">
             {L('Чувствительность', 'Sensitivity')}

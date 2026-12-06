@@ -129,3 +129,49 @@ export function writeZip(entries: ZipEntry[], opts: WriteOptions = {}): Buffer {
   eocd.writeUInt32LE(offset, 16);
   return Buffer.concat([...parts, cd, eocd]);
 }
+
+export interface LazyZipEntry {
+  name: string;
+  /** unix mode from the external attributes (0 when the zip was made on Windows) */
+  mode: number;
+  isSymlink: boolean;
+  isDir: boolean;
+  read(): Buffer;
+}
+
+/** Lists a (possibly large) zip without inflating it; each entry is inflated on read(). */
+export function readZipLazy(buf: Buffer): LazyZipEntry[] {
+  const eocd = findEocd(buf);
+  const count = buf.readUInt16LE(eocd + 10);
+  let p = buf.readUInt32LE(eocd + 16);
+  const out: LazyZipEntry[] = [];
+  for (let i = 0; i < count; i++) {
+    if (buf.readUInt32LE(p) !== SIG_CENTRAL) throw new Error('bad central directory');
+    const method = buf.readUInt16LE(p + 10);
+    const compSize = buf.readUInt32LE(p + 20);
+    const nameLen = buf.readUInt16LE(p + 28);
+    const extraLen = buf.readUInt16LE(p + 30);
+    const commentLen = buf.readUInt16LE(p + 32);
+    const external = buf.readUInt32LE(p + 38);
+    const localOff = buf.readUInt32LE(p + 42);
+    const name = buf.toString('utf8', p + 46, p + 46 + nameLen);
+    p += 46 + nameLen + extraLen + commentLen;
+    const mode = (external >>> 16) & 0xffff;
+    out.push({
+      name,
+      mode,
+      isSymlink: (mode & 0o170000) === 0o120000,
+      isDir: name.endsWith('/') || (mode & 0o170000) === 0o040000,
+      read() {
+        const lName = buf.readUInt16LE(localOff + 26);
+        const lExtra = buf.readUInt16LE(localOff + 28);
+        const start = localOff + 30 + lName + lExtra;
+        const raw = buf.subarray(start, start + compSize);
+        if (method === 8) return zlib.inflateRawSync(raw);
+        if (method === 0) return Buffer.from(raw);
+        throw new Error(`unsupported compression ${method} in ${name}`);
+      },
+    });
+  }
+  return out;
+}

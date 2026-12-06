@@ -11,6 +11,8 @@ import {
 import { startPhonePreview, stopPhonePreview, type PreviewFile } from './phonePreview';
 import { buildAndroidPackage } from './android/packager';
 import { newKeyFile, readKeyFile, testKey, unlockKey } from './android/keystore';
+import { initUpdater } from './updater';
+import { GAME_TARGETS, buildGameZips, buildSteamMultiOs, hostTarget, type GameTarget, type SteamDepot } from './crossBuild';
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -365,6 +367,35 @@ ipcMain.handle('android:build', async (_e, p: AndroidBuildRequest) => {
   }
 });
 
+// ── Games for other operating systems (official Electron runtime per OS, downloaded once) ──
+ipcMain.handle('game:targets', () => ({ host: hostTarget(), targets: GAME_TARGETS }));
+
+ipcMain.handle('game:export-targets', async (event, p: { targets: GameTarget[]; payload: SteamExportPayload }) => {
+  try {
+    const res = await dialog.showOpenDialog({ title: 'Folder for the game zips', properties: ['openDirectory', 'createDirectory'] });
+    if (res.canceled || !res.filePaths[0]) return { ok: false, canceled: true };
+    const built = await buildGameZips(res.filePaths[0], p.targets.filter((t) => GAME_TARGETS.includes(t)), p.payload, (pr) => event.sender.send('game:export-progress', pr));
+    return { ok: true, files: built };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+});
+
+ipcMain.handle('game:export-steam-multi', async (event, p: { appId: string; depots: SteamDepot[]; payload: SteamExportPayload }) => {
+  try {
+    const res = await dialog.showSaveDialog({
+      title: 'Steam package (all platforms)',
+      defaultPath: `${p.payload.slug}-steam-all-platforms.zip`,
+      filters: [{ name: 'ZIP', extensions: ['zip'] }],
+    });
+    if (res.canceled || !res.filePath) return { ok: false, canceled: true };
+    const bytes = await buildSteamMultiOs(res.filePath, p.appId, p.depots, p.payload, (pr) => event.sender.send('game:export-progress', pr));
+    return { ok: true, filePath: res.filePath, bytes };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+});
+
 ipcMain.handle('project:export-steam-package', async (_event, payload: SteamExportPayload) => {
   try {
     const result = await dialog.showSaveDialog({
@@ -554,6 +585,7 @@ app.whenReady().then(() => {
   });
 
   createWindow();
+  initUpdater(() => mainWindow);
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createWindow();

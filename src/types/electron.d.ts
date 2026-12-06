@@ -1,3 +1,14 @@
+export type GameTarget = 'win32-x64' | 'darwin-arm64' | 'darwin-x64' | 'linux-x64';
+
+export interface UpdateEvent {
+  type: 'available' | 'none' | 'progress' | 'ready' | 'error' | 'unavailable';
+  version?: string;
+  auto?: boolean;
+  percent?: number;
+  message?: string;
+  reason?: string;
+}
+
 export interface AndroidKeyResult {
   ok: boolean;
   canceled?: boolean;
@@ -86,6 +97,17 @@ export interface IndieForgeAPI {
   exportZipPackage: (payload: { bytes: Uint8Array; suggestedName?: string; fileName?: string; title?: string }) => Promise<SaveResult>;
   startPhonePreview?: (payload: { files: { path: string; content: string | Uint8Array; type: string }[] }) => Promise<{ ok: boolean; urls?: string[]; port?: number; error?: string }>;
   stopPhonePreview?: () => Promise<{ ok: true }>;
+  updateGetSettings?: () => Promise<{ auto: boolean; version: string; selfUpdate: boolean; enabled: boolean }>;
+  updateSetAuto?: (auto: boolean) => Promise<{ ok: boolean }>;
+  updateCheck?: () => Promise<{ ok: boolean }>;
+  updateInstall?: () => Promise<{ ok: boolean }>;
+  updateOpenPage?: () => Promise<void>;
+  onUpdateEvent?: (cb: (e: UpdateEvent) => void) => () => void;
+  platform?: string;
+  gameTargets?: () => Promise<{ host: string; targets: GameTarget[] }>;
+  exportGameTargets?: (payload: { targets: GameTarget[]; payload: SteamPackagePayload }) => Promise<{ ok: boolean; canceled?: boolean; error?: string; files?: { target: GameTarget; file: string; bytes: number }[] }>;
+  exportSteamMulti?: (payload: { appId: string; depots: { target: GameTarget; depotId: string }[]; payload: SteamPackagePayload }) => Promise<{ ok: boolean; canceled?: boolean; error?: string; filePath?: string; bytes?: number }>;
+  onGameExportProgress?: (cb: (e: { target: GameTarget; stage: 'download' | 'build'; percent: number }) => void) => () => void;
   androidCreateKey?: (payload: { commonName: string; organization?: string; password: string; suggestedName?: string }) => Promise<AndroidKeyResult>;
   androidPickKey?: () => Promise<AndroidKeyResult>;
   androidKeyInfo?: (path: string) => Promise<AndroidKeyResult>;
