@@ -29,7 +29,7 @@ async function launchEditor(userData: string) {
   console.log('[editor]', exe || 'sources: ' + ROOT);
   const app = await electron.launch({
     ...(exe ? { executablePath: exe, args: linux } : { args: [ROOT, ...linux] }),
-    env: { ...process.env, INDIEFORGE_USER_DATA: userData, VITE_DEV_SERVER_URL: '', ELECTRON_ENABLE_LOGGING: '1' },
+    env: { ...process.env, INDIEFORGE_USER_DATA: userData, INDIEFORGE_NO_OPEN: '1', VITE_DEV_SERVER_URL: '', ELECTRON_ENABLE_LOGGING: '1' },
     timeout: 90_000,
   });
   pipeOutput(app, 'editor');
@@ -91,6 +91,9 @@ function listTree(dir: string, depth = 3, pre = ''): string {
   return out;
 }
 
+const t0 = Date.now();
+const step = (msg: string) => console.log(`[step ${Math.round((Date.now() - t0) / 1000)}s] ${msg}`);
+
 let editor: ElectronApplication | undefined;
 test.afterEach(async () => { await editor?.close().catch(() => {}); editor = undefined; });
 
@@ -103,6 +106,7 @@ for (const template of ['story', 'quest']) {
     const errors = watchErrors(win);
     await win.evaluate(() => { window.confirm = () => true; });
 
+    step('editor ready');
     await win.locator('button[title="New Project"]').click();
     await win.locator(`[data-template=${template}]`).click();
     await win.waitForTimeout(1500);
@@ -114,9 +118,11 @@ for (const template of ['story', 'quest']) {
     await app.evaluate(({ dialog }, dir) => {
       dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [dir] })) as any;
     }, outDir);
+    step('project created');
     await nav(win, 'Release');
     await win.locator('[data-export-personal]').click();
 
+    step('export clicked');
     // The game is ready once its app folder has main.js: <game>/resources/app on Windows / Linux,
     // <game>/<slug>.app/Contents/Resources/app on macOS.
     let appDir = '';
@@ -151,6 +157,7 @@ for (const template of ['story', 'quest']) {
     await app.close();
     editor = undefined;
 
+    step('export finished: ' + appDir + '');
     // Start the exported game exactly as a player would (its own executable) and check its title screen.
     const exe = gameExecutable(gameDir);
     expect(exe, 'exported folder has a game executable: ' + fs.readdirSync(gameDir).join(', ')).toBeTruthy();
@@ -163,6 +170,7 @@ for (const template of ['story', 'quest']) {
     });
     editor = game;
     pipeOutput(game, 'game');
+    step('game launched');
     const gw = await game.firstWindow({ timeout: 90_000 });
     const gameErrors = watchErrors(gw);
     await gw.waitForSelector('[data-act=new_game], [data-act=start]', { timeout: 60_000 });
@@ -170,5 +178,6 @@ for (const template of ['story', 'quest']) {
     await gw.waitForTimeout(1500);
     await expect(gw.locator('#stage')).toBeVisible();
     expect(gameErrors, 'game console errors').toEqual([]);
+    step('game title reached');
   });
 }

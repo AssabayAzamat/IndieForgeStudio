@@ -14,6 +14,17 @@ let mainWindow: BrowserWindow | null = null;
 // Automated tests run the editor against a throw-away profile so they never touch the user's projects.
 if (process.env.INDIEFORGE_USER_DATA) app.setPath('userData', process.env.INDIEFORGE_USER_DATA);
 
+// Linux AppImage / unpacked builds have no root-owned setuid chrome-sandbox (only the .deb install sets it up):
+// without this Chromium aborts at start on Ubuntu 23.10+.
+if (process.platform === 'linux') {
+  try {
+    const sb = fsSync.statSync(path.join(path.dirname(process.execPath), 'chrome-sandbox'));
+    if (!(sb.uid === 0 && (sb.mode & 0o4000))) app.commandLine.appendSwitch('no-sandbox');
+  } catch {
+    app.commandLine.appendSwitch('no-sandbox');
+  }
+}
+
 // Enforce strict local/on-premise execution & low-RAM tuning (2 GB min / 4 GB rec)
 app.commandLine.appendSwitch('disable-background-networking');
 app.commandLine.appendSwitch('disable-component-update');
@@ -133,7 +144,7 @@ ipcMain.on('diag:log', (_e, payload: { kind?: string; message?: string }) => {
 ipcMain.handle('diag:open-logs', async () => {
   const dir = getLogDir();
   await fs.mkdir(dir, { recursive: true });
-  await shell.openPath(dir);
+  if (!process.env.INDIEFORGE_NO_OPEN) await shell.openPath(dir);
   return { ok: true, filePath: dir };
 });
 ipcMain.handle('diag:save-report', async (_e, payload: { text: string; projectJson?: string; suggestedName?: string }) => {
@@ -277,7 +288,7 @@ ipcMain.handle('project:export-local-launcher', async (_event, payload: SteamExp
     if (!buildRes.ok) {
       return { ok: false, error: buildRes.error || 'Failed to create local game launcher' };
     }
-    await shell.openPath(buildRes.gameDir).catch(() => {});
+    if (!process.env.INDIEFORGE_NO_OPEN) await shell.openPath(buildRes.gameDir).catch(() => {});
     return {
       ok: true,
       filePath: buildRes.gameDir,
@@ -357,7 +368,7 @@ ipcMain.handle('workspace:open-folder', async () => {
   try {
     const dir = getWorkspaceDir();
     await fs.mkdir(dir, { recursive: true });
-    await shell.openPath(dir);
+    if (!process.env.INDIEFORGE_NO_OPEN) await shell.openPath(dir);
     return { ok: true, filePath: dir };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : 'Failed to open folder' };

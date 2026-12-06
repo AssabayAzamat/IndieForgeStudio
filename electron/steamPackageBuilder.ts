@@ -50,6 +50,7 @@ interface CentralRecord {
   dosTime: number;
   dosDate: number;
   isExecutable: boolean;
+  isSymlink?: boolean;
 }
 
 class StreamingZipWriter {
@@ -134,6 +135,12 @@ class StreamingZipWriter {
     });
   }
 
+  /** A symbolic link entry (macOS app bundles need them: Electron Framework's Versions/Current etc.). */
+  async addSymlink(zipPath: string, target: string): Promise<void> {
+    await this.addBuffer(zipPath, Buffer.from(target, 'utf8'));
+    this.records[this.records.length - 1].isSymlink = true;
+  }
+
   async addFile(zipPath: string, sourceFilePath: string, isExecutable = false): Promise<void> {
     const stat = await fsp.stat(sourceFilePath);
     if (stat.size <= 8 * 1024 * 1024) {
@@ -216,7 +223,7 @@ class StreamingZipWriter {
       cd.writeUInt16LE(0, 32);
       cd.writeUInt16LE(0, 34);
       cd.writeUInt16LE(0, 36);
-      const unixMode = (r.isExecutable ? 0o100755 : 0o100644) << 16;
+      const unixMode = (r.isSymlink ? 0o120777 : r.isExecutable ? 0o100755 : 0o100644) * 0x10000;
       cd.writeUInt32LE(unixMode >>> 0, 38);
       cd.writeUInt32LE(r.offset >>> 0, 42);
       r.nameBuf.copy(cd, 46);
@@ -320,6 +327,8 @@ interface RuntimeFileMapping {
   relPath: string;
   sourcePath: string;
   isExecutable: boolean;
+  /** Set for symbolic links: recreate the link instead of copying (copying a link to a folder fails). */
+  symlinkTarget?: string;
 }
 
 async function collectRuntimeMappings(
@@ -340,6 +349,10 @@ async function collectRuntimeMappings(
       for (const entry of entries) {
         const full = path.join(dir, entry.name);
         const rel = `${relBase}/${entry.name}`.replace(/^\/+/, '');
+        if (entry.isSymbolicLink()) {
+          mappings.push({ relPath: `${targetBundleName}/${rel}`, sourcePath: full, isExecutable: false, symlinkTarget: await fsp.readlink(full) });
+          continue;
+        }
         if (entry.isDirectory()) {
           if (
             rel.endsWith('Contents/Resources/app') ||
@@ -526,7 +539,9 @@ export async function exportSteamZipWithRuntime(
       const collected = await collectRuntimeMappings(runtimeDir, payload.slug);
       includesRuntime = collected.includesRuntime;
       for (const m of collected.mappings) {
-        if (process.platform === 'win32' && m.relPath === `${payload.slug}.exe`) {
+        if (m.symlinkTarget) {
+          await writer.addSymlink(`game/${m.relPath}`, m.symlinkTarget);
+        } else if (process.platform === 'win32' && m.relPath === `${payload.slug}.exe`) {
           await writer.addBuffer(`game/${m.relPath}`, await brandWindowsExe(m.sourcePath, payload), true);
         } else {
           await writer.addFile(`game/${m.relPath}`, m.sourcePath, m.isExecutable);
@@ -609,6 +624,11 @@ export async function exportLocalLauncherToDir(
       for (const m of collected.mappings) {
         const dest = path.join(gameDir, m.relPath);
         await fsp.mkdir(path.dirname(dest), { recursive: true });
+        if (m.symlinkTarget) {
+          await fsp.rm(dest, { recursive: true, force: true });
+          await fsp.symlink(m.symlinkTarget, dest);
+          continue;
+        }
         if (process.platform === 'win32' && m.relPath === `${payload.slug}.exe`) {
           await fsp.writeFile(dest, await brandWindowsExe(m.sourcePath, payload));
         } else {

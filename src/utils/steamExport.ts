@@ -152,6 +152,14 @@ const fsp = require('fs/promises');
 const path = require('path');
 
 // Low-RAM flags (2 GB minimum / 4 GB recommended)
+// Linux: a copied game folder (or an AppImage) cannot have a root-owned setuid chrome-sandbox, and newer Ubuntu blocks
+// the namespace sandbox too — Chromium would abort at start. The game only shows its own local page with no network.
+if (process.platform === 'linux') {
+  try {
+    const sb = require('fs').statSync(require('path').join(require('path').dirname(process.execPath), 'chrome-sandbox'));
+    if (!(sb.uid === 0 && (sb.mode & 0o4000))) app.commandLine.appendSwitch('no-sandbox');
+  } catch { app.commandLine.appendSwitch('no-sandbox'); }
+}
 app.commandLine.appendSwitch('disable-background-networking');
 app.commandLine.appendSwitch('disable-http-cache');
 app.commandLine.appendSwitch('js-flags', '--max-old-space-size=256');

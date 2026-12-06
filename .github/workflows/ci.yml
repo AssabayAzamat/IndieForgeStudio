@@ -66,7 +66,8 @@ jobs:
 
       - name: Packaged editor → export a game → start it (Linux, virtual display)
         if: runner.os == 'Linux'
-        run: xvfb-run -a npx playwright test -c playwright.electron.config.ts
+        # the runner image points CHROME_DEVEL_SANDBOX at Edge's helper; Electron must not pick it up
+        run: env -u CHROME_DEVEL_SANDBOX xvfb-run -a npx playwright test -c playwright.electron.config.ts
         env:
           EDITOR_EXE: auto
 
