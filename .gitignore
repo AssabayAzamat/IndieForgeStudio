@@ -16,3 +16,10 @@ npm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+# test output
+test-results/
+test-results-electron/
+playwright-report/
+playwright-report-electron/
+.cache/

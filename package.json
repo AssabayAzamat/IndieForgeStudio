@@ -17,17 +17,21 @@
     "dist:win": "npm run build && electron-builder --win",
     "dist:dir": "npm run build && electron-builder --dir",
     "dist:offline": "npm run build && electron-builder --win nsis dir --config.electronDist=node_modules/electron/dist --config.win.signAndEditExecutable=false",
-    "beta-kit": "node scripts/make-beta-kit.cjs"
+    "beta-kit": "node scripts/make-beta-kit.cjs",
+    "test": "npm run test:games && npm run test:editor",
+    "test:games": "node scripts/build-engine.mjs && playwright test",
+    "test:editor": "playwright test -c playwright.electron.config.ts"
   },
   "dependencies": {
     "@types/three": "^0.171.0",
     "lucide-react": "^0.475.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "three": "^0.171.0",
-    "resedit": "^1.7.2"
+    "resedit": "^1.7.2",
+    "three": "^0.171.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/vite": "^4.0.9",
     "@types/node": "^22.13.5",
     "@types/react": "^19.0.10",

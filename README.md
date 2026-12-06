@@ -160,6 +160,9 @@ npm run dist:offline   # установщик и win-unpacked в release/, ис�
 | `npm run dist:offline` | То же, но с локальным Electron из `node_modules` (без скачивания) |
 | `npm run dist:dir` | Только распакованная сборка без установщика |
 | `npm run beta-kit` | Собрать `release/beta-kit`: установщик, тексты для тестеров и `steam/content` из последней сборки |
+| `npm test` | Все автотесты: игры в браузерах и редактор |
+| `npm run test:games` | Шаблоны собираются в игры и проходятся до концовки в Chromium и WebKit (Safari/iOS) на профилях ПК, iPhone, iPad, Android |
+| `npm run test:editor` | Редактор (Electron): новый проект → «Скачать игру» → запуск скачанной игры. Нужен `npm run build`; `EDITOR_EXE=auto` проверяет упакованный редактор из `release/` |
 
 ---
 
@@ -198,6 +201,8 @@ IndieForgeStudio/
 ├── build/                    Иконки приложения
 ├── beta/                     Тексты для бета-тестеров и скрипты Steam Playtest
 ├── docs/                     Заметки по UX и план жанра «визуальная новелла»
+├── tests/                    Автотесты (Playwright): игры в браузерах и редактор
+├── .github/workflows/        CI на Windows, macOS, Linux
 ├── samples/                  Пример проекта
 ├── electron-builder.json     Настройки упаковки
 └── steam_appid.txt           App ID для разработки (480 = Spacewar)
@@ -206,6 +211,15 @@ IndieForgeStudio/
 Папки `node_modules/`, `dist/`, `dist-electron/`, `release/` и `src/generated/` создаются при сборке и в репозиторий не входят.
 
 ---
+
+## Тесты и CI
+
+- `tests/harness/` — тестовая страница: собирает игру из шаблона прямо в браузере (экспорту нужен настоящий canvas).
+- `tests/e2e/` — Playwright: игры проходятся до концовки реальными нажатиями (на картах RPG тест сам находит путь к NPC и триггерам), сохранение переживает перезагрузку, скриншоты на каждом устройстве.
+- `tests/electron/` — полный путь пользователя в редакторе на текущей ОС, вплоть до запуска скачанной игры её собственным исполняемым файлом.
+- `.github/workflows/ci.yml` — на каждую отправку в `main` и каждый pull request: Windows, macOS, Linux → проверка типов, сборка, тесты игр, упаковка редактора, тест упакованного редактора. Отчёты и скриншоты прикрепляются к запуску.
+
+Тесты работают с отдельной временной папкой данных (`INDIEFORGE_USER_DATA`) и не трогают ваши проекты.
 
 ## Как это устроено
 

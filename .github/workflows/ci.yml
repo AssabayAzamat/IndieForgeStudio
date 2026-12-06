@@ -1,0 +1,84 @@
+name: CI
+
+# Every push / pull request: build and test the editor on Windows, macOS and Linux,
+# play the exported games in Chromium + WebKit (Safari / iOS engine) on desktop, iPhone, iPad and Android profiles,
+# then package the editor for each OS, export a game with it and start that game.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    env:
+      CI: 'true'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false' # no signing in CI
+      ELECTRON_CACHE: ${{ github.workspace }}/.cache/electron
+      ELECTRON_BUILDER_CACHE: ${{ github.workspace }}/.cache/electron-builder
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/cache@v4
+        with:
+          path: .cache
+          key: electron-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium webkit
+
+      - name: Games in Chromium + WebKit (desktop, iPhone, iPad, Android)
+        run: npx playwright test
+
+      - name: Package the editor for this OS
+        run: npx electron-builder --dir --publish never
+
+      - name: Packaged editor → export a game → start it (Windows / macOS)
+        if: runner.os != 'Linux'
+        run: npx playwright test -c playwright.electron.config.ts
+        env:
+          EDITOR_EXE: auto
+
+      - name: Packaged editor → export a game → start it (Linux, virtual display)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npx playwright test -c playwright.electron.config.ts
+        env:
+          EDITOR_EXE: auto
+
+      - name: Upload test reports and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.os }}
+          path: |
+            playwright-report/
+            playwright-report-electron/
+            test-results/
+            test-results-electron/
+          retention-days: 14
+          if-no-files-found: ignore

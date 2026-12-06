@@ -11,6 +11,9 @@ import {
 
 let mainWindow: BrowserWindow | null = null;
 
+// Automated tests run the editor against a throw-away profile so they never touch the user's projects.
+if (process.env.INDIEFORGE_USER_DATA) app.setPath('userData', process.env.INDIEFORGE_USER_DATA);
+
 // Enforce strict local/on-premise execution & low-RAM tuning (2 GB min / 4 GB rec)
 app.commandLine.appendSwitch('disable-background-networking');
 app.commandLine.appendSwitch('disable-component-update');
